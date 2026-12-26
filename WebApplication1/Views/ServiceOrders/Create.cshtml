@@ -1,0 +1,255 @@
+@model ServiceOrderCreateViewModel
+@{
+    ViewData["Title"] = "Book New Service Order";
+
+    // When a customer is already selected (pre-selected from a profile or
+    // re-posted after a validation error), the inline new-customer section is
+    // hidden by default. The controller ignores those fields in that case.
+    var hasExistingSelection = Model.CustomerId.HasValue && Model.CustomerId.Value > 0;
+
+    string TypeLabel(ConnectionType type) => type switch
+    {
+        ConnectionType.DialUp => "Dial-Up",
+        ConnectionType.Broadband => "Broadband",
+        ConnectionType.Landline => "Landline",
+        _ => type.ToString()
+    };
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Sales Desk &middot; Service Orders</span>
+        <h2>Book New Service Order</h2>
+        <p>Select a registered customer or register a new one, choose an active service plan and confirm the booking outlet.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Service Orders</a>
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Customers" asp-action="Index">Customers</a>
+    </div>
+</div>
+
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+    @* ------------------------- 1. Customer section ----------------------- *@
+    <div class="form-section mb-4">
+        <div class="form-section-title">1 &middot; Customer Details</div>
+
+        <div class="form-grid">
+            <div class="form-span-2">
+                <label asp-for="CustomerId" class="form-label"></label>
+                <select asp-for="CustomerId" class="form-select" id="existingCustomerSelect">
+                    <option value="">— Register a new customer —</option>
+                    @foreach (var customer in Model.ExistingCustomers)
+                    {
+                        <option value="@customer.Id" selected="@(Model.CustomerId == customer.Id)">
+                            @customer.FullName — @customer.CNIC_Or_ID (@customer.Phone)
+                        </option>
+                    }
+                </select>
+                <span asp-validation-for="CustomerId" class="field-validation-error"></span>
+                <div class="form-hint">Choose an existing customer to book on their behalf, or leave this on "Register a new customer" and complete the new customer details below.</div>
+            </div>
+        </div>
+
+        <div id="newCustomerSection" class="@(hasExistingSelection ? "d-none" : string.Empty)">
+            <div class="form-section-title" style="margin-top: 1.4rem;">New Customer Details</div>
+            <div class="form-hint mb-3">Only required when no existing customer is selected. A new customer profile is created together with the service order.</div>
+
+            <div class="form-grid">
+                <div>
+                    <label asp-for="NewCustomer.FullName" class="form-label"></label>
+                    <input asp-for="NewCustomer.FullName" class="form-control" placeholder="e.g. Ahmed Raza" autocomplete="name" />
+                    <span asp-validation-for="NewCustomer.FullName" class="field-validation-error"></span>
+                </div>
+
+                <div>
+                    <label asp-for="NewCustomer.CNIC_Or_ID" class="form-label"></label>
+                    <input asp-for="NewCustomer.CNIC_Or_ID" class="form-control" placeholder="e.g. 42101-1234567-8" autocomplete="off" />
+                    <span asp-validation-for="NewCustomer.CNIC_Or_ID" class="field-validation-error"></span>
+                </div>
+
+                <div>
+                    <label asp-for="NewCustomer.Phone" class="form-label"></label>
+                    <input asp-for="NewCustomer.Phone" class="form-control" placeholder="e.g. 0300-1234567" autocomplete="tel" />
+                    <span asp-validation-for="NewCustomer.Phone" class="field-validation-error"></span>
+                </div>
+
+                <div>
+                    <label asp-for="NewCustomer.Email" class="form-label"></label>
+                    <input asp-for="NewCustomer.Email" class="form-control" placeholder="e.g. ahmed@example.com (optional)" autocomplete="email" />
+                    <span asp-validation-for="NewCustomer.Email" class="field-validation-error"></span>
+                </div>
+
+                <div>
+                    <label asp-for="NewCustomer.City" class="form-label"></label>
+                    <input asp-for="NewCustomer.City" class="form-control" placeholder="e.g. Karachi" autocomplete="address-level2" />
+                    <span asp-validation-for="NewCustomer.City" class="field-validation-error"></span>
+                </div>
+
+                <div>
+                    <label asp-for="NewCustomer.InstallationAddress" class="form-label"></label>
+                    <input asp-for="NewCustomer.InstallationAddress" class="form-control" placeholder="House/flat, street, area and landmark" autocomplete="street-address" />
+                    <span asp-validation-for="NewCustomer.InstallationAddress" class="field-validation-error"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* -------------------- 2. Plan & booking outlet ----------------------- *@
+    <div class="form-section mb-4">
+        <div class="form-section-title">2 &middot; Service Plan &amp; Booking Outlet</div>
+
+        <div class="form-grid">
+            <div class="form-span-2">
+                <label asp-for="PlanId" class="form-label"></label>
+                <select asp-for="PlanId" class="form-select" id="planSelect">
+                    <option value="">— Select an active service plan —</option>
+                    @foreach (var plan in Model.ActivePlans)
+                    {
+                        <option value="@plan.Id"
+                                selected="@(Model.PlanId == plan.Id)"
+                                data-type="@TypeLabel(plan.ConnectionType)"
+                                data-code="@plan.PlanCode"
+                                data-rental="@plan.MonthlyRental.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                data-deposit="@plan.SecurityDeposit.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                            @plan.PlanCode &middot; @plan.PlanName (@TypeLabel(plan.ConnectionType)) — Rs. @plan.MonthlyRental.ToString("N2")/month + Rs. @plan.SecurityDeposit.ToString("N2") deposit
+                        </option>
+                    }
+                </select>
+                <span asp-validation-for="PlanId" class="field-validation-error"></span>
+                <div class="form-hint">
+                    Only active service plans are listed. The plan's connection type determines the first letter of the generated order number:
+                    <strong>D</strong> for Dial-Up, <strong>B</strong> for Broadband and <strong>L</strong> for Landline, followed by 10 digits.
+                </div>
+            </div>
+
+            <div class="form-span-2">
+                <div class="remarks-box">
+                    <span class="detail-label">Initial Charges Preview</span>
+                    <div class="detail-grid" id="planPreview">
+                        <div class="detail-item">
+                            <span class="detail-label">Connection Type</span>
+                            <span class="detail-value" id="previewType">—</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Monthly Rental</span>
+                            <span class="detail-value" id="previewRental">—</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Security Deposit</span>
+                            <span class="detail-value" id="previewDeposit">—</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Total Initial Payable</span>
+                            <span class="detail-value" id="previewTotal" style="color: var(--gold-muted);">—</span>
+                        </div>
+                    </div>
+                    <div class="form-hint" id="planPreviewHint">Select a plan to preview the monthly rental, security deposit and total initial payable.</div>
+                </div>
+            </div>
+
+            <div class="form-span-2">
+                @if (Model.OutletLocked)
+                {
+                    @* Retail employees are posted to one outlet; the controller
+                       forces the posted booking outlet to this same value. *@
+                    <input type="hidden" asp-for="OutletId" />
+                    <label class="form-label" for="lockedOutletDisplay">Retail Outlet</label>
+                    <input id="lockedOutletDisplay" class="form-control" readonly
+                           value="@(Model.LockedOutlet is null ? "Your assigned outlet" : $"{Model.LockedOutlet.OutletCode} · {Model.LockedOutlet.Name} ({Model.LockedOutlet.City})")" />
+                    <div class="form-hint">Orders booked by retail staff are always attributed to their assigned outlet.</div>
+                    <span asp-validation-for="OutletId" class="field-validation-error"></span>
+                }
+                else
+                {
+                    <label asp-for="OutletId" class="form-label"></label>
+                    <select asp-for="OutletId" class="form-select">
+                        <option value="">— Select the booking outlet —</option>
+                        @foreach (var outlet in Model.Outlets)
+                        {
+                            <option value="@outlet.Id" selected="@(Model.OutletId == outlet.Id)">@outlet.OutletCode &middot; @outlet.Name (@outlet.City)</option>
+                        }
+                    </select>
+                    <span asp-validation-for="OutletId" class="field-validation-error"></span>
+                    <div class="form-hint">Administrators can book orders on behalf of any retail outlet.</div>
+                }
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-gold px-4">Book Service Order</button>
+            <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+            <span class="form-hint mb-0 ms-sm-auto">New orders start as <strong>Booked</strong> with feasibility <strong>Pending</strong> and are queued for technical review.</span>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Toggle the new-customer fields when an existing customer is selected,
+        // and keep the initial-charges preview in sync with the chosen plan.
+        (function () {
+            var customerSelect = document.getElementById('existingCustomerSelect');
+            var newCustomerSection = document.getElementById('newCustomerSection');
+
+            if (customerSelect && newCustomerSection) {
+                var syncCustomerMode = function () {
+                    var hasExisting = customerSelect.value !== '';
+                    newCustomerSection.classList.toggle('d-none', hasExisting);
+                };
+                customerSelect.addEventListener('change', syncCustomerMode);
+                syncCustomerMode();
+            }
+
+            var planSelect = document.getElementById('planSelect');
+            var previewType = document.getElementById('previewType');
+            var previewRental = document.getElementById('previewRental');
+            var previewDeposit = document.getElementById('previewDeposit');
+            var previewTotal = document.getElementById('previewTotal');
+            var previewHint = document.getElementById('planPreviewHint');
+
+            if (planSelect && previewType && previewRental && previewDeposit && previewTotal) {
+                var formatMoney = function (value) {
+                    return 'Rs. ' + Number(value).toLocaleString('en-US', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                };
+
+                var syncPlanPreview = function () {
+                    var option = planSelect.options[planSelect.selectedIndex];
+                    var hasPlan = option && option.value;
+
+                    if (!hasPlan) {
+                        previewType.textContent = '—';
+                        previewRental.textContent = '—';
+                        previewDeposit.textContent = '—';
+                        previewTotal.textContent = '—';
+                        if (previewHint) {
+                            previewHint.textContent = 'Select a plan to preview the monthly rental, security deposit and total initial payable.';
+                        }
+                        return;
+                    }
+
+                    var rental = parseFloat(option.getAttribute('data-rental') || '0');
+                    var deposit = parseFloat(option.getAttribute('data-deposit') || '0');
+                    var type = option.getAttribute('data-type') || '';
+                    var prefix = type === 'Dial-Up' ? 'D' : (type === 'Broadband' ? 'B' : 'L');
+
+                    previewType.textContent = type || '—';
+                    previewRental.textContent = formatMoney(rental);
+                    previewDeposit.textContent = formatMoney(deposit);
+                    previewTotal.textContent = formatMoney(rental + deposit);
+                    if (previewHint) {
+                        previewHint.innerHTML = 'The generated order number will start with <strong>' + prefix + '</strong> (for ' + type + ') followed by 10 digits.';
+                    }
+                };
+
+                planSelect.addEventListener('change', syncPlanPreview);
+                syncPlanPreview();
+            }
+        })();
+    </script>
+}

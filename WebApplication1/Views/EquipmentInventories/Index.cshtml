@@ -1,0 +1,248 @@
+@model EquipmentInventoryIndexViewModel
+@{
+    ViewData["Title"] = "Equipment Inventory";
+
+    // Technical staff and administrators manage the inventory; retail
+    // employees have read-only access because their sidebar links here.
+    var canManage = User.IsInRole("TechnicalStaff") || User.IsInRole("Admin");
+    var lowThreshold = EquipmentInventoryIndexViewModel.LowStockThreshold;
+
+    var hasFilters = !string.IsNullOrWhiteSpace(Model.Search) ||
+                     !string.IsNullOrWhiteSpace(Model.Category) ||
+                     Model.OutletId.HasValue ||
+                     !string.IsNullOrWhiteSpace(Model.StockLevel);
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Operations</span>
+        <h2>Equipment Inventory</h2>
+        <p>Track routers, modems, fiber cables, landline sets and accessories held at each retail outlet. Low-stock and out-of-stock items are highlighted so activation never stalls.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (canManage)
+        {
+            <a class="btn btn-gold px-4" asp-action="Create">Add Equipment Item</a>
+        }
+    </div>
+</div>
+
+@if (!canManage)
+{
+    <div class="remarks-box mb-4">
+        <strong>Read-only access:</strong> inventory management (adding items, editing details and restocking) is performed by <strong>Technical Staff</strong> and <strong>Administrators</strong>.
+    </div>
+}
+
+@* ------------------------------ KPI strip ------------------------------- *@
+<div class="kpi-grid mb-4">
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Inventory Lines</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-box"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.TotalItems</div>
+        <div class="stat-note">Distinct equipment items across all outlets</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Units in Stock</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-truck"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.TotalUnitsInStock</div>
+        <div class="stat-note">Total available units network-wide</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Low Stock</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.LowStockCount</div>
+        <div class="stat-note">Between 1 and @lowThreshold units remaining &middot; restock soon</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Out of Stock</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-shield"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.OutOfStockCount</div>
+        <div class="stat-note">Zero units available &middot; blocks activation</div>
+    </div>
+</div>
+
+@* ------------------------ Search & filter card -------------------------- *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Filter Inventory</h3>
+        <span class="badge badge-outline-gold">@Model.Items.Count shown</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Index" method="get" class="search-bar" role="search">
+            <div class="search-grow">
+                <label class="form-label" for="inventorySearch">Search</label>
+                <input id="inventorySearch" name="search" value="@Model.Search" class="form-control"
+                       placeholder="Item name, category, vendor or outlet" autocomplete="off" />
+            </div>
+            <div>
+                <label class="form-label" for="inventoryCategory">Category</label>
+                <select id="inventoryCategory" name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    @foreach (var categoryOption in Model.Categories)
+                    {
+                        <option value="@categoryOption" selected="@(string.Equals(Model.Category, categoryOption, StringComparison.OrdinalIgnoreCase))">@categoryOption</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="inventoryOutlet">Outlet</label>
+                <select id="inventoryOutlet" name="outletId" class="form-select">
+                    <option value="">All Outlets</option>
+                    @foreach (var outletOption in Model.Outlets)
+                    {
+                        <option value="@outletOption.Id" selected="@(Model.OutletId == outletOption.Id)">@outletOption.OutletCode &middot; @outletOption.Name</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="inventoryStockLevel">Stock Level</label>
+                <select id="inventoryStockLevel" name="stockLevel" class="form-select">
+                    <option value="">All Stock Levels</option>
+                    <option value="low" selected="@(string.Equals(Model.StockLevel, "low", StringComparison.OrdinalIgnoreCase))">Low Stock (1&ndash;@lowThreshold units)</option>
+                    <option value="out" selected="@(string.Equals(Model.StockLevel, "out", StringComparison.OrdinalIgnoreCase))">Out of Stock (0 units)</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-gold px-4">Apply Filters</button>
+            @if (hasFilters)
+            {
+                <a class="btn btn-outline-gold-dark px-3" asp-action="Index">Reset</a>
+            }
+        </form>
+    </div>
+</div>
+
+@* ---------------------------- Inventory table --------------------------- *@
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>Inventory Register</h3>
+        <span class="badge badge-outline-gold">@Model.Items.Count item@(Model.Items.Count == 1 ? string.Empty : "s")</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.Items.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Equipment Item</th>
+                            <th scope="col">Vendor</th>
+                            <th scope="col">Stored At Outlet</th>
+                            <th scope="col">Unit Price</th>
+                            <th scope="col">Quantity in Stock</th>
+                            <th scope="col">Last Restocked</th>
+                            @if (canManage)
+                            {
+                                <th scope="col" class="text-end">Actions</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Items)
+                        {
+                            var isOutOfStock = item.QuantityInStock == 0;
+                            var isLowStock = !isOutOfStock && item.QuantityInStock <= lowThreshold;
+                            var rowClass = isOutOfStock ? "stock-out-row" : (isLowStock ? "stock-low-row" : string.Empty);
+
+                            <tr class="@rowClass">
+                                <td>
+                                    <div class="fw-semibold" style="color: var(--obsidian); font-size: 0.88rem;">@item.ItemName</div>
+                                    <span class="badge badge-charcoal mt-1">@item.Category</span>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.86rem;">@(item.Vendor?.VendorName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">@(item.Vendor?.ContactPerson ?? string.Empty)</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="font-size: 0.86rem;">@(item.Outlet?.Name ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        @(item.Outlet?.OutletCode ?? string.Empty)@(item.Outlet is null ? string.Empty : $" · {item.Outlet.City}")
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="fw-semibold" style="color: var(--obsidian);">Rs. @item.UnitPrice.ToString("N2")</span>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="fw-semibold" style="font-size: 1.06rem; color: var(--obsidian);">@item.QuantityInStock</span>
+                                        @if (isOutOfStock)
+                                        {
+                                            <span class="badge stock-badge-out">Out of Stock</span>
+                                        }
+                                        else if (isLowStock)
+                                        {
+                                            <span class="badge stock-badge-low">Low Stock</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-muted">In Stock</span>
+                                        }
+                                    </div>
+                                    @if (isOutOfStock)
+                                    {
+                                        <div style="color: #8B1E2A; font-size: 0.72rem; margin-top: 0.25rem;">Restock required before activation.</div>
+                                    }
+                                    else if (isLowStock)
+                                    {
+                                        <div style="color: var(--gold-muted); font-size: 0.72rem; margin-top: 0.25rem;">At or below @lowThreshold-unit threshold.</div>
+                                    }
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@item.LastRestockedDate.ToString("dd MMM yyyy")</div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">@item.LastRestockedDate.ToString("hh:mm tt")</div>
+                                </td>
+                                @if (canManage)
+                                {
+                                    <td>
+                                        <div class="table-actions justify-content-end">
+                                            <a class="btn btn-xs-luxury btn-outline-gold-dark" asp-action="Edit" asp-route-id="@item.Id">Edit</a>
+                                            @* Quick restock: posts the units to add for this item. *@
+                                            <form asp-action="Restock" asp-route-id="@item.Id" method="post" class="d-flex align-items-center gap-1">
+                                                <input type="number" name="quantity" class="form-control stock-qty-input"
+                                                       value="10" min="1" max="1000000" step="1" required
+                                                       aria-label="Units to add when restocking @item.ItemName" />
+                                                <button type="submit" class="btn btn-xs-luxury btn-gold">Restock</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-box"></use></svg>
+                </div>
+                <h4>No Equipment Inventory Found</h4>
+                <p>
+                    @(hasFilters
+                        ? "No inventory lines match the current search and filters. Clear the filters to see all stock."
+                        : "No equipment items have been recorded yet. Add routers, modems, cables and handsets to make them available for connection activation.")
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    @if (canManage)
+                    {
+                        <a class="btn btn-gold px-4" asp-action="Create">Add Equipment Item</a>
+                    }
+                    @if (hasFilters)
+                    {
+                        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Clear Filters</a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

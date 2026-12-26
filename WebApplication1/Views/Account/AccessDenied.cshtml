@@ -1,0 +1,35 @@
+@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="access-denied-wrap">
+    <div class="access-denied-card">
+        <div class="access-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <use href="#icon-shield"></use>
+            </svg>
+        </div>
+
+        <span class="section-eyebrow">403 &middot; Restricted Area</span>
+        <h2>Access Denied</h2>
+        <p>
+            Your account does not have permission to open this page. Every Nexus role has its own
+            dedicated workspace &mdash; please return to your dashboard or sign in with an account
+            that has the required access.
+        </p>
+
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <a class="btn btn-gold px-4" asp-controller="Home" asp-action="Index">Return to Dashboard</a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-outline-gold-dark px-4">Sign In as Another User</button>
+                </form>
+            }
+            else
+            {
+                <a class="btn btn-outline-gold-dark px-4" asp-controller="Account" asp-action="Login">Staff Sign In</a>
+            }
+        </div>
+    </div>
+</div>

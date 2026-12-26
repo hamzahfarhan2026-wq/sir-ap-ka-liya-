@@ -1,0 +1,66 @@
+@model CustomerFormViewModel
+@{
+    var isCreate = Model.Id == 0;
+}
+
+@* Shared customer profile form used by Customers/Create and Customers/Edit. *@
+<input type="hidden" asp-for="Id" />
+
+<div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+<div class="form-grid">
+    <div>
+        <label asp-for="FullName" class="form-label"></label>
+        <input asp-for="FullName" class="form-control" placeholder="e.g. Ahmed Raza" autocomplete="name" />
+        <span asp-validation-for="FullName" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="CNIC_Or_ID" class="form-label"></label>
+        <input asp-for="CNIC_Or_ID" class="form-control" placeholder="e.g. 42101-1234567-8" autocomplete="off" />
+        <span asp-validation-for="CNIC_Or_ID" class="field-validation-error"></span>
+        <div class="form-hint">Government-issued identity document number used to verify the customer at the counter.</div>
+    </div>
+
+    <div>
+        <label asp-for="Phone" class="form-label"></label>
+        <input asp-for="Phone" class="form-control" placeholder="e.g. 0300-1234567" autocomplete="tel" />
+        <span asp-validation-for="Phone" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" placeholder="e.g. ahmed@example.com (optional)" autocomplete="email" />
+        <span asp-validation-for="Email" class="field-validation-error"></span>
+        <div class="form-hint">Optional. Leave blank if the customer does not use email.</div>
+    </div>
+
+    <div>
+        <label asp-for="City" class="form-label"></label>
+        <input asp-for="City" class="form-control" placeholder="e.g. Karachi" autocomplete="address-level2" />
+        <span asp-validation-for="City" class="field-validation-error"></span>
+    </div>
+
+    @if (!isCreate)
+    {
+        <div>
+            <label class="form-label" for="customerAccountNumber">Account Number</label>
+            <input id="customerAccountNumber" class="form-control" readonly
+                   value="@(string.IsNullOrWhiteSpace(Model.AccountNumber) ? "Not activated yet" : Model.AccountNumber)" />
+            <div class="form-hint">System-generated when the first connection is activated. It cannot be edited here.</div>
+        </div>
+    }
+
+    <div class="form-span-2">
+        <label asp-for="InstallationAddress" class="form-label"></label>
+        <textarea asp-for="InstallationAddress" class="form-control" rows="3"
+                  placeholder="House/flat number, street, area, landmark and city"></textarea>
+        <span asp-validation-for="InstallationAddress" class="field-validation-error"></span>
+        <div class="form-hint">Address where the service connection will be installed and the equipment delivered.</div>
+    </div>
+</div>
+
+<div class="form-actions">
+    <button type="submit" class="btn btn-gold px-4">@(isCreate ? "Register Customer" : "Save Changes")</button>
+    <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+</div>

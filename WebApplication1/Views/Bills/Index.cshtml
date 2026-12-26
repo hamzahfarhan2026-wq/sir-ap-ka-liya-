@@ -1,0 +1,231 @@
+@model BillIndexViewModel
+@{
+    ViewData["Title"] = "Bills";
+
+    // Friendly badge styling for the three payment statuses. PAID is rendered
+    // in Metallic Gold, OVERDUE in Obsidian and UNPAID in Charcoal.
+    string StatusBadge(PaymentStatus status) => status switch
+    {
+        PaymentStatus.Paid => "badge-gold",
+        PaymentStatus.Overdue => "badge-obsidian",
+        _ => "badge-charcoal"
+    };
+
+    string StatusText(PaymentStatus status) => status switch
+    {
+        PaymentStatus.Paid => "PAID",
+        PaymentStatus.Overdue => "OVERDUE",
+        _ => "UNPAID"
+    };
+
+    var hasFilters = !string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.Status);
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Accounts Department</span>
+        <h2>Bills &amp; Invoices</h2>
+        <p>Generate monthly bills for active connections, monitor paid and overdue invoices, and open printable Golden, Black &amp; White customer invoices.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-gold px-4" asp-action="Create">Generate Monthly Bill</a>
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Payments" asp-action="Index">Payments Ledger</a>
+    </div>
+</div>
+
+@* ---------------------- KPI cards: live billing totals ------------------- *@
+<div class="kpi-grid mb-4">
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Total Billed</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-receipt"></use></svg></span>
+        </div>
+        <div class="stat-value stat-value-money">Rs. @Model.TotalBilled.ToString("N2")</div>
+        <div class="stat-note">@Model.AllCount bill@(Model.AllCount == 1 ? string.Empty : "s") generated in total</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Total Collected</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-card"></use></svg></span>
+        </div>
+        <div class="stat-value stat-value-money">Rs. @Model.TotalCollected.ToString("N2")</div>
+        <div class="stat-note">@Model.PaidCount bill@(Model.PaidCount == 1 ? string.Empty : "s") paid in full</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Unpaid-Overdue Balance</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-shield"></use></svg></span>
+        </div>
+        <div class="stat-value stat-value-money">Rs. @Model.OutstandingBalance.ToString("N2")</div>
+        <div class="stat-note">@Model.UnpaidCount unpaid &middot; @Model.OverdueCount overdue</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Bills Generated</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.AllCount</div>
+        <div class="stat-note">@Model.PaidCount paid &middot; @(Model.UnpaidCount + Model.OverdueCount) outstanding</div>
+    </div>
+</div>
+
+@* ------------------ Status tabs, search & filter toolbar ---------------- *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Filter Bills</h3>
+        <span class="badge badge-outline-gold">@Model.Bills.Count shown</span>
+    </div>
+    <div class="luxury-card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <div class="filter-pills" role="navigation" aria-label="Filter bills by payment status">
+                <a class="filter-pill @(string.IsNullOrWhiteSpace(Model.Status) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-search="@Model.Search">
+                    All <span class="pill-count">@Model.AllCount</span>
+                </a>
+                <a class="filter-pill @(string.Equals(Model.Status, nameof(PaymentStatus.Unpaid), StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-status="@nameof(PaymentStatus.Unpaid)" asp-route-search="@Model.Search">
+                    Unpaid <span class="pill-count">@Model.UnpaidCount</span>
+                </a>
+                <a class="filter-pill @(string.Equals(Model.Status, nameof(PaymentStatus.Paid), StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-status="@nameof(PaymentStatus.Paid)" asp-route-search="@Model.Search">
+                    Paid <span class="pill-count">@Model.PaidCount</span>
+                </a>
+                <a class="filter-pill @(string.Equals(Model.Status, nameof(PaymentStatus.Overdue), StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-status="@nameof(PaymentStatus.Overdue)" asp-route-search="@Model.Search">
+                    Overdue <span class="pill-count">@Model.OverdueCount</span>
+                </a>
+            </div>
+            <span class="badge @(string.IsNullOrWhiteSpace(Model.Status) ? "badge-muted" : "badge-charcoal")">
+                @(string.IsNullOrWhiteSpace(Model.Status) ? "Showing All Statuses" : $"Status: {Model.Status}")
+            </span>
+        </div>
+
+        <form asp-action="Index" method="get" class="search-bar" role="search">
+            @if (!string.IsNullOrWhiteSpace(Model.Status))
+            {
+                <input type="hidden" name="status" value="@Model.Status" />
+            }
+            <div class="search-grow">
+                <label class="form-label" for="billSearch">Search Bills</label>
+                <input id="billSearch" name="search" value="@Model.Search" class="form-control"
+                       placeholder="Bill number, customer name or 10-digit account number" autocomplete="off" />
+            </div>
+            <button type="submit" class="btn btn-gold px-4">Apply Search</button>
+            @if (hasFilters)
+            {
+                <a class="btn btn-outline-gold-dark px-3" asp-action="Index">Reset</a>
+            }
+        </form>
+    </div>
+</div>
+
+@* ------------------------------ Bills table ----------------------------- *@
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>Bill Directory</h3>
+        <span class="badge badge-outline-gold">@Model.Bills.Count bill@(Model.Bills.Count == 1 ? string.Empty : "s")</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.Bills.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Bill Number</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Order &amp; Plan</th>
+                            <th scope="col">Billing Month</th>
+                            <th scope="col">Plan Charges</th>
+                            <th scope="col">Total Payable</th>
+                            <th scope="col">Due Date</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var bill in Model.Bills)
+                        {
+                            var effectiveStatus = bill.EffectivePaymentStatus;
+                            var isOverdue = effectiveStatus == PaymentStatus.Overdue;
+                            <tr class="@(isOverdue ? "bill-overdue-row" : string.Empty)">
+                                <td>
+                                    <span class="code-chip">@bill.BillNumber</span>
+                                    <div style="color: var(--muted); font-size: 0.74rem; margin-top: 0.3rem;">
+                                        Order @(bill.Order?.OrderNumber ?? "—")
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="color: var(--obsidian); font-size: 0.86rem;">@(bill.Customer?.FullName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        @if (string.IsNullOrWhiteSpace(bill.Customer?.AccountNumber))
+                                        {
+                                            <span>Account pending</span>
+                                        }
+                                        else
+                                        {
+                                            <span>A/C @bill.Customer!.AccountNumber</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="font-size: 0.86rem; color: var(--obsidian);">@(bill.Order?.Plan?.PlanName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">@(bill.Order?.Plan?.PlanCode ?? "—")</div>
+                                </td>
+                                <td>@bill.BillingMonthDisplay</td>
+                                <td>Rs. @bill.PlanCharges.ToString("N2")</td>
+                                <td>
+                                    <span class="fw-semibold" style="color: var(--obsidian);">Rs. @bill.TotalPayable.ToString("N2")</span>
+                                    @if (bill.DiscountAmount > 0m)
+                                    {
+                                        <div style="color: var(--muted); font-size: 0.74rem;">Discount: Rs. @bill.DiscountAmount.ToString("N2")</div>
+                                    }
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@bill.DueDate.ToString("dd MMM yyyy")</div>
+                                    @if (isOverdue)
+                                    {
+                                        <div style="color: #8A6D1A; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;">PAST DUE</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @StatusBadge(effectiveStatus)">@StatusText(effectiveStatus)</span>
+                                </td>
+                                <td>
+                                    <div class="table-actions justify-content-end">
+                                        <a class="btn btn-xs-luxury btn-outline-gold-dark" asp-action="Details" asp-route-id="@bill.Id">View Invoice</a>
+                                        @if (effectiveStatus != PaymentStatus.Paid)
+                                        {
+                                            <a class="btn btn-xs-luxury btn-gold" asp-controller="Payments" asp-action="Create" asp-route-billId="@bill.Id">Record Payment</a>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-receipt"></use></svg>
+                </div>
+                <h4>No Bills Found</h4>
+                <p>
+                    @(hasFilters
+                        ? "No bills match the current search and status filters. Clear the filters or try a broader search by bill number, customer name or account number."
+                        : "No bills have been generated yet. Generate a monthly bill for an active connection to start billing customers.")
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a class="btn btn-gold px-4" asp-action="Create">Generate Monthly Bill</a>
+                    @if (hasFilters)
+                    {
+                        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Clear Filters</a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

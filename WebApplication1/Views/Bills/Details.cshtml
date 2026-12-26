@@ -1,0 +1,256 @@
+@model Bill
+@{
+    var order = Model.Order;
+    var plan = order?.Plan;
+    var customer = Model.Customer ?? order?.Customer;
+    var effectiveStatus = Model.EffectivePaymentStatus;
+
+    // Accounts officers and administrators get the full invoice workspace;
+    // retail employees get a read-only invoice (print only) and technical
+    // staff cannot open invoices at all.
+    var canManage = User.IsInRole("Admin") || User.IsInRole("Accounts");
+
+    var stampClass = effectiveStatus switch
+    {
+        PaymentStatus.Paid => "stamp-paid",
+        PaymentStatus.Overdue => "stamp-overdue",
+        _ => "stamp-unpaid"
+    };
+
+    var badgeClass = effectiveStatus switch
+    {
+        PaymentStatus.Paid => "badge-gold",
+        PaymentStatus.Overdue => "badge-obsidian",
+        _ => "badge-charcoal"
+    };
+
+    var taxableAmount = Model.PlanCharges - Model.DiscountAmount;
+    var payments = Model.Payments
+        .OrderByDescending(p => p.PaymentDate)
+        .ThenByDescending(p => p.Id)
+        .ToList();
+
+    ViewData["Title"] = $"Invoice {Model.BillNumber}";
+
+    string TypeLabel(ConnectionType? type) => type switch
+    {
+        ConnectionType.DialUp => "Dial-Up",
+        ConnectionType.Broadband => "Broadband",
+        ConnectionType.Landline => "Landline",
+        _ => "—"
+    };
+}
+
+<div class="page-heading invoice-actions">
+    <div>
+        <span class="section-eyebrow">Accounts Department &middot; Printable Invoice</span>
+        <h2>Invoice @Model.BillNumber</h2>
+        <p>Golden, Black &amp; White customer invoice &mdash; print or save as PDF and hand it to the customer as the official bill or payment receipt.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-gold px-4" onclick="window.print()">Print Invoice</button>
+        @if (canManage)
+        {
+            <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Bills</a>
+            @if (effectiveStatus != PaymentStatus.Paid)
+            {
+                <a class="btn btn-gold px-4" asp-controller="Payments" asp-action="Create" asp-route-billId="@Model.Id">Record Payment</a>
+            }
+        }
+        @if (customer is not null)
+        {
+            <a class="btn btn-outline-gold-dark px-4" asp-controller="Customers" asp-action="Details" asp-route-id="@customer.Id">
+                @(canManage ? "Customer Profile" : "Back to Customer")
+            </a>
+        }
+        @if (canManage)
+        {
+            <a class="btn btn-outline-gold-dark px-4" asp-controller="Payments" asp-action="Index">Payments Ledger</a>
+        }
+    </div>
+</div>
+
+@* ------------------------- Printable invoice sheet ----------------------- *@
+<article class="invoice-sheet" id="invoiceSheet" aria-label="Invoice @Model.BillNumber">
+    <header class="invoice-head">
+        <div class="invoice-brand">
+            <div class="invoice-brand-mark" aria-hidden="true">N</div>
+            <div>
+                <span class="invoice-brand-eyebrow">Golden Standard of Service</span>
+                <h1 class="invoice-company">Nexus Communication System</h1>
+                <p class="invoice-company-sub">Service Marketing &middot; Dial-Up, Broadband &amp; Landline Network</p>
+                <p class="invoice-company-meta">Karachi &middot; Lahore &middot; Islamabad &middot; billing@nexus.com</p>
+            </div>
+        </div>
+        <div class="invoice-head-right">
+            <div class="invoice-title">Monthly Invoice</div>
+            <div class="invoice-number"><span class="code-chip">@Model.BillNumber</span></div>
+            <div class="invoice-stamp @stampClass" aria-label="Invoice payment status @Model.StatusStamp">@Model.StatusStamp</div>
+        </div>
+    </header>
+
+    <section class="invoice-meta-grid" aria-label="Customer and invoice information">
+        <div class="invoice-meta-block">
+            <span class="invoice-meta-label">Billed To</span>
+            <div class="invoice-meta-strong">@(customer?.FullName ?? "—")</div>
+            <div>@(customer?.InstallationAddress ?? "—")</div>
+            <div>@(customer?.City ?? "—")</div>
+            <div>Phone: @(customer?.Phone ?? "—")</div>
+            @if (!string.IsNullOrWhiteSpace(customer?.Email))
+            {
+                <div>Email: @customer!.Email</div>
+            }
+            <div>Account Number: <strong>@(string.IsNullOrWhiteSpace(customer?.AccountNumber) ? "—" : customer!.AccountNumber)</strong></div>
+        </div>
+        <div class="invoice-meta-block">
+            <span class="invoice-meta-label">Invoice Details</span>
+            <div>Bill Number: <strong>@Model.BillNumber</strong></div>
+            <div>Billing Month: <strong>@Model.BillingMonthDisplay</strong></div>
+            <div>Due Date: <strong>@Model.DueDate.ToString("dd MMM yyyy")</strong></div>
+            <div>Order Number: <strong>@(order?.OrderNumber ?? "—")</strong></div>
+            <div>Customer Account: <strong>@(string.IsNullOrWhiteSpace(customer?.AccountNumber) ? "—" : customer!.AccountNumber)</strong></div>
+            <div>Payment Status: <span class="badge @badgeClass">@Model.StatusStamp</span></div>
+        </div>
+    </section>
+
+    <section class="invoice-plan-strip" aria-label="Service plan summary">
+        <div>
+            <span class="invoice-meta-label">Service Plan</span>
+            <strong>@(plan?.PlanName ?? "—")</strong>
+            @if (plan is not null)
+            {
+                <span> (@plan.PlanCode)</span>
+            }
+        </div>
+        <div>
+            <span class="invoice-meta-label">Speed / Quota</span>
+            <strong>@(string.IsNullOrWhiteSpace(plan?.SpeedOrQuota) ? "—" : plan!.SpeedOrQuota)</strong>
+        </div>
+        <div>
+            <span class="invoice-meta-label">Connection Type</span>
+            <strong>@TypeLabel(plan?.ConnectionType)</strong>
+        </div>
+        <div>
+            <span class="invoice-meta-label">Billing Month</span>
+            <strong>@Model.BillingMonthDisplay</strong>
+        </div>
+    </section>
+
+    @* ----------------------- Itemized monthly charges ------------------- *@
+    <table class="invoice-table" aria-label="Itemized bill charges">
+        <thead>
+            <tr>
+                <th scope="col">Description</th>
+                <th scope="col" class="text-end">Amount (Rs.)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>
+                    <strong>Plan Charges</strong> &mdash; @(plan?.PlanName ?? "Monthly Service Plan")
+                    <span class="invoice-sub">
+                        @TypeLabel(plan?.ConnectionType)
+                        @if (!string.IsNullOrWhiteSpace(plan?.SpeedOrQuota))
+                        {
+                            <text> &middot; @plan!.SpeedOrQuota</text>
+                        }
+                        <text> &middot; Monthly rental for @Model.BillingMonthDisplay</text>
+                    </span>
+                </td>
+                <td class="text-end">@Model.PlanCharges.ToString("N2")</td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>Discount Amount</strong>
+                    <span class="invoice-sub">Discount applied before tax@(Model.DiscountAmount > 0m ? string.Empty : " (none applied)")</span>
+                </td>
+                <td class="text-end">@(Model.DiscountAmount > 0m ? "- " + Model.DiscountAmount.ToString("N2") : "0.00")</td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>Taxable Amount</strong>
+                    <span class="invoice-sub">Plan charges minus discount</span>
+                </td>
+                <td class="text-end">@taxableAmount.ToString("N2")</td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>Tax (15% GST)</strong>
+                    <span class="invoice-sub">15% of the taxable amount, rounded to 2 decimal places</span>
+                </td>
+                <td class="text-end">@Model.TaxAmount.ToString("N2")</td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr class="invoice-grand-row">
+                <td>Total Payable</td>
+                <td class="text-end">Rs. @Model.TotalPayable.ToString("N2")</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    @* -------------------- Linked payment receipt details ---------------- *@
+    @if (payments.Any())
+    {
+        <section class="invoice-payment-section" aria-label="Payment receipt details">
+            <h3>Payment Receipt</h3>
+            @foreach (var payment in payments)
+            {
+                <div class="invoice-payment-block">
+                    <div class="invoice-payment-grid">
+                        <div>
+                            <span class="invoice-meta-label">Payment Date</span>
+                            <strong>@payment.PaymentDate.ToString("dd MMM yyyy, hh:mm tt") UTC</strong>
+                        </div>
+                        <div>
+                            <span class="invoice-meta-label">Amount Paid</span>
+                            <strong>Rs. @payment.AmountPaid.ToString("N2")</strong>
+                        </div>
+                        <div>
+                            <span class="invoice-meta-label">Payment Method</span>
+                            <strong>@payment.PaymentMethodDisplay</strong>
+                        </div>
+                        <div>
+                            <span class="invoice-meta-label">Transaction Reference</span>
+                            <strong>@(string.IsNullOrWhiteSpace(payment.TransactionReference) ? "—" : payment.TransactionReference)</strong>
+                        </div>
+                        <div>
+                            <span class="invoice-meta-label">Received By</span>
+                            <strong>@(payment.ReceivedByEmployee?.FullName ?? "Accounts Department")</strong>
+                            @if (!string.IsNullOrWhiteSpace(payment.ReceivedByEmployee?.EmployeeCode))
+                            {
+                                <span> (@payment.ReceivedByEmployee!.EmployeeCode)</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        <div class="invoice-payment-due">
+            <strong>Payment not yet received.</strong>
+            Please pay <strong>Rs. @Model.TotalPayable.ToString("N2")</strong> on or before
+            <strong>@Model.DueDate.ToString("dd MMM yyyy")</strong>.
+            @if (effectiveStatus == PaymentStatus.Overdue)
+            {
+                <text> This bill is now <strong>OVERDUE</strong>; please settle it immediately at any Nexus retail outlet.</text>
+            }
+            @if (canManage)
+            {
+                <text> Accounts officers can record the payment from this invoice once received.</text>
+            }
+        </div>
+    }
+
+    <footer class="invoice-footer">
+        <div>
+            <strong>Thank you for choosing Nexus Communication System.</strong><br />
+            This is a system-generated invoice. Please quote bill number @Model.BillNumber with every payment.
+        </div>
+        <div class="invoice-footer-status">
+            Payment Status: <span class="badge @badgeClass">@Model.StatusStamp</span>
+        </div>
+    </footer>
+</article>

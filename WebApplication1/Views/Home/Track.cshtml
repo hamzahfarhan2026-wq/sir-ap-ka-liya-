@@ -1,0 +1,292 @@
+@model TrackOrderViewModel
+@{
+    ViewData["Title"] = "Track Order & Bill Status";
+
+    // Friendly display labels for the enum values shown in tracking results.
+    string TypeLabel(ConnectionType? type) => type switch
+    {
+        ConnectionType.DialUp => "Dial-Up",
+        ConnectionType.Broadband => "Broadband",
+        ConnectionType.Landline => "Landline",
+        _ => "—"
+    };
+
+    string OrderLabel(OrderStatus status) => status switch
+    {
+        OrderStatus.FeasibilityChecked => "Feasibility Checked",
+        OrderStatus.TemporarilyDisconnected => "Temporarily Disconnected",
+        OrderStatus.PermanentlyDisconnected => "Permanently Disconnected",
+        _ => status.ToString()
+    };
+
+    string FeasibilityLabel(FeasibilityStatus status) => status switch
+    {
+        FeasibilityStatus.NotFeasible => "Not Feasible",
+        _ => status.ToString()
+    };
+
+    string OrderBadge(OrderStatus status) => status switch
+    {
+        OrderStatus.Active => "badge-gold",
+        OrderStatus.Booked or OrderStatus.FeasibilityChecked => "badge-charcoal",
+        _ => "badge-muted"
+    };
+
+    string FeasibilityBadge(FeasibilityStatus status) => status switch
+    {
+        FeasibilityStatus.Feasible => "badge-gold",
+        FeasibilityStatus.Pending => "badge-charcoal",
+        _ => "badge-muted"
+    };
+
+    string ConnectionBadge(ConnectionStatus status) => status switch
+    {
+        ConnectionStatus.Active => "badge-gold",
+        ConnectionStatus.Suspended => "badge-charcoal",
+        _ => "badge-muted"
+    };
+
+    string PaymentBadge(PaymentStatus status) => status switch
+    {
+        PaymentStatus.Paid => "badge-gold",
+        PaymentStatus.Overdue => "badge-obsidian",
+        _ => "badge-charcoal"
+    };
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Public Portal</span>
+        <h2>Track Order &amp; Bill Status</h2>
+        <p>Follow your service order from booking through feasibility, activation and monthly billing.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Plans">Browse Service Plans</a>
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Feedback">Customer Feedback</a>
+    </div>
+</div>
+
+@* --------------------------- Search form (POST) --------------------------- *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Find Your Order or Bill</h3>
+        <span class="badge badge-outline-gold">Secure Lookup</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-controller="Home" asp-action="Track" method="post" class="search-bar" role="search">
+            <div class="search-grow">
+                <label class="form-label" for="trackQuery">Order Number or Account Number</label>
+                <input id="trackQuery" name="query" value="@Model.Query" class="form-control" maxlength="11"
+                       placeholder="e.g. B2026000001 or 1234567890" autocomplete="off" />
+            </div>
+            <button type="submit" class="btn btn-gold px-4">Track Now</button>
+            @if (Model.HasSearched)
+            {
+                <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Track">Clear</a>
+            }
+        </form>
+        <p class="form-hint mb-0">
+            Enter the 11-character <strong>Order Number</strong> printed on your receipt (for example <strong>B2026000001</strong>)
+            or your 10-digit customer <strong>Account Number</strong> (for example <strong>1234567890</strong>).
+        </p>
+    </div>
+</div>
+
+@if (Model.HasSearched)
+{
+    @if (!Model.Found)
+    {
+        @* ------------------------- No matching record ------------------------ *@
+        <div class="empty-state">
+            <div class="empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-orders"></use></svg>
+            </div>
+            <h4>No Matching Record Found</h4>
+            <p>@Model.Message</p>
+            <a class="btn btn-gold px-4" asp-controller="Home" asp-action="Track">Try Another Search</a>
+        </div>
+    }
+    else
+    {
+        @* --------------------------- Customer summary ----------------------- *@
+        <div class="luxury-card mb-4">
+            <div class="luxury-card-header">
+                <h3>Customer Details</h3>
+                <span class="badge badge-outline-gold">Matched by @Model.MatchedBy</span>
+            </div>
+            <div class="luxury-card-body">
+                <div class="detail-grid">
+                    <div class="detail-item">
+                        <span class="detail-label">Customer Name</span>
+                        <span class="detail-value">@(Model.Customer?.FullName ?? "—")</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Account Number</span>
+                        <span class="detail-value">@(string.IsNullOrWhiteSpace(Model.Customer?.AccountNumber) ? "Not activated yet" : Model.Customer!.AccountNumber)</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">City</span>
+                        <span class="detail-value">@(Model.Customer?.City ?? "—")</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Orders Found</span>
+                        <span class="detail-value">@Model.Orders.Count</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (!Model.Orders.Any())
+        {
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-link"></use></svg>
+                </div>
+                <h4>No Service Orders Yet</h4>
+                <p>This customer account does not have any service orders registered at the moment.</p>
+            </div>
+        }
+        else
+        {
+            @* ------------------------- Order + bills cards --------------------- *@
+            @foreach (var order in Model.Orders)
+            {
+                var connection = order.ConnectionDetail;
+
+                <section class="luxury-card mb-4">
+                    <div class="luxury-card-header">
+                        <h3>Order @order.OrderNumber</h3>
+                        <span class="badge @OrderBadge(order.OrderStatus)">@OrderLabel(order.OrderStatus)</span>
+                    </div>
+                    <div class="luxury-card-body">
+                        <div class="detail-grid mb-3">
+                            <div class="detail-item">
+                                <span class="detail-label">Service Plan</span>
+                                <span class="detail-value">@(order.Plan?.PlanName ?? "—") <span style="color: var(--muted); font-weight: 500;">(@(order.Plan?.PlanCode ?? "—"))</span></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Connection Type</span>
+                                <span class="detail-value">@TypeLabel(order.Plan?.ConnectionType)</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Order Date</span>
+                                <span class="detail-value">@order.OrderDate.ToString("dd MMM yyyy, hh:mm tt")</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Booked At Outlet</span>
+                                <span class="detail-value">@(order.Outlet?.Name ?? "—") @(order.Outlet is null ? string.Empty : $"({order.Outlet.City})")</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Order Status</span>
+                                <span class="detail-value"><span class="badge @OrderBadge(order.OrderStatus)">@OrderLabel(order.OrderStatus)</span></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Feasibility Status</span>
+                                <span class="detail-value"><span class="badge @FeasibilityBadge(order.FeasibilityStatus)">@FeasibilityLabel(order.FeasibilityStatus)</span></span>
+                            </div>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(order.FeasibilityRemarks))
+                        {
+                            <div class="mb-3">
+                                <span class="detail-label">Feasibility Remarks</span>
+                                <div class="remarks-box">@order.FeasibilityRemarks</div>
+                            </div>
+                        }
+
+                        <h5 style="color: var(--obsidian); font-size: 1rem; margin: 1.1rem 0 0.65rem;">Connection Details</h5>
+                        @if (connection is not null)
+                        {
+                            <div class="detail-grid mb-3">
+                                <div class="detail-item">
+                                    <span class="detail-label">Connection Status</span>
+                                    <span class="detail-value"><span class="badge @ConnectionBadge(connection.Status)">@connection.Status</span></span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Activation Date</span>
+                                    <span class="detail-value">@connection.ActivationDate.ToString("dd MMM yyyy")</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">IP Address / Line Number</span>
+                                    <span class="detail-value">@connection.IPAddressOrLineNumber</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(connection.RouterSerialNumber))
+                                {
+                                    <div class="detail-item">
+                                        <span class="detail-label">Router Serial Number</span>
+                                        <span class="detail-value">@connection.RouterSerialNumber</span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="remarks-box mb-3">
+                                This connection has not been activated yet. Once feasibility is cleared and installation is completed,
+                                the live connection status will appear here.
+                            </div>
+                        }
+
+                        <h5 style="color: var(--obsidian); font-size: 1rem; margin: 1.1rem 0 0.65rem;">Bills &amp; Payments</h5>
+                        @if (order.Bills.Any())
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>Bill Number</th>
+                                            <th>Billing Month</th>
+                                            <th>Total Payable</th>
+                                            <th>Due Date</th>
+                                            <th>Payment Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var bill in order.Bills.OrderByDescending(b => b.DueDate).ThenByDescending(b => b.Id))
+                                        {
+                                            var effectiveStatus = bill.EffectivePaymentStatus;
+                                            <tr class="@(effectiveStatus == PaymentStatus.Overdue ? "bill-overdue-row" : string.Empty)">
+                                                <td><span class="code-chip">@bill.BillNumber</span></td>
+                                                <td>@bill.BillingMonthDisplay</td>
+                                                <td>Rs. @bill.TotalPayable.ToString("N2")</td>
+                                                <td>
+                                                    @bill.DueDate.ToString("dd MMM yyyy")
+                                                    @if (effectiveStatus == PaymentStatus.Overdue)
+                                                    {
+                                                        <div style="color: #8A6D1A; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;">PAST DUE</div>
+                                                    }
+                                                </td>
+                                                <td><span class="badge @PaymentBadge(effectiveStatus)">@bill.StatusStamp</span></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="mb-0" style="color: var(--muted); font-size: 0.86rem;">No bills have been issued for this order yet.</p>
+                        }
+                    </div>
+                </section>
+            }
+        }
+    }
+}
+else
+{
+    <div class="portal-link-grid">
+        <div class="portal-link-card">
+            <span class="portal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-layers"></use></svg></span>
+            <h5>Need a New Connection?</h5>
+            <p>Compare our Dial-Up, Broadband and Landline packages and choose the plan that fits your home or business.</p>
+            <a class="portal-go" asp-controller="Home" asp-action="Plans">Explore Service Plans &rarr;</a>
+        </div>
+        <div class="portal-link-card">
+            <span class="portal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-message"></use></svg></span>
+            <h5>Have a Question or Complaint?</h5>
+            <p>Submit a query to our service desk and receive a unique ticket number to track the response.</p>
+            <a class="portal-go" asp-controller="Home" asp-action="Feedback">Send Customer Feedback &rarr;</a>
+        </div>
+    </div>
+}

@@ -1,0 +1,107 @@
+@model EmployeeFormViewModel
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{
+    var isCreate = string.IsNullOrEmpty(Model.Id);
+    var roleOptions = new[]
+    {
+        new { Value = "Admin", Label = "Administrator" },
+        new { Value = "RetailEmployee", Label = "Retail Employee" },
+        new { Value = "TechnicalStaff", Label = "Technical Staff" },
+        new { Value = "Accounts", Label = "Accounts Officer" }
+    };
+    var outlets = ViewData["Outlets"] as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+}
+
+<input type="hidden" asp-for="Id" />
+
+<div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+<div class="form-grid">
+    <div>
+        <label asp-for="EmployeeCode" class="form-label"></label>
+        <input asp-for="EmployeeCode" class="form-control" readonly />
+        <span asp-validation-for="EmployeeCode" class="field-validation-error"></span>
+        <div class="form-hint">Generated automatically in sequence (for example EMP-005).</div>
+    </div>
+
+    <div>
+        <label asp-for="FullName" class="form-label"></label>
+        <input asp-for="FullName" class="form-control" placeholder="e.g. Ali Raza" autocomplete="name" />
+        <span asp-validation-for="FullName" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" placeholder="name@nexus.com" autocomplete="email" />
+        <span asp-validation-for="Email" class="field-validation-error"></span>
+        <div class="form-hint">This email is also used as the staff sign-in user name and must be unique.</div>
+    </div>
+
+    <div>
+        <label asp-for="Phone" class="form-label"></label>
+        <input asp-for="Phone" class="form-control" placeholder="e.g. 0300-1234567" autocomplete="tel" />
+        <span asp-validation-for="Phone" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="Role" class="form-label"></label>
+        <select asp-for="Role" class="form-select">
+            <option value="">— Select a role —</option>
+            @foreach (var option in roleOptions)
+            {
+                <option value="@option.Value">@option.Label</option>
+            }
+        </select>
+        <span asp-validation-for="Role" class="field-validation-error"></span>
+        <div class="form-hint">Controls which modules and actions this employee can access after signing in.</div>
+    </div>
+
+    <div>
+        <label asp-for="OutletId" class="form-label"></label>
+        <select asp-for="OutletId" class="form-select" asp-items="outlets">
+            <option value="">— Not assigned to an outlet —</option>
+        </select>
+        <span asp-validation-for="OutletId" class="field-validation-error"></span>
+        <div class="form-hint">Retail employees are typically posted to one retail outlet.</div>
+    </div>
+
+    @if (isCreate)
+    {
+        <div>
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" placeholder="Minimum 6 characters with a digit and lowercase letter" autocomplete="new-password" />
+            <span asp-validation-for="Password" class="field-validation-error"></span>
+            <div class="form-hint">The password is hashed securely by ASP.NET Core Identity.</div>
+        </div>
+
+        <div>
+            <label asp-for="ConfirmPassword" class="form-label"></label>
+            <input asp-for="ConfirmPassword" class="form-control" placeholder="Re-enter the initial password" autocomplete="new-password" />
+            <span asp-validation-for="ConfirmPassword" class="field-validation-error"></span>
+        </div>
+    }
+
+    <div class="form-span-2">
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label">Account is active and allowed to sign in</label>
+        </div>
+        <span asp-validation-for="IsActive" class="field-validation-error"></span>
+        <div class="form-hint">
+            Inactive employees keep their records and history but cannot sign in.
+            @if (!isCreate)
+            {
+                <text>You cannot deactivate your own administrator account.</text>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="form-actions">
+    <button type="submit" class="btn btn-gold px-4">@(isCreate ? "Create Employee" : "Save Changes")</button>
+    <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+    @if (!isCreate)
+    {
+        <span class="ms-auto badge badge-outline-gold">Editing @Model.EmployeeCode</span>
+    }
+</div>

@@ -1,0 +1,31 @@
+@model VendorFormViewModel
+@{
+    ViewData["Title"] = "Edit Vendor";
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Finance &amp; Supply &middot; Vendors</span>
+        <h2>Edit Vendor</h2>
+        <p>Update supplier contact details and address.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Vendors</a>
+    </div>
+</div>
+
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>@Model.VendorName</h3>
+        <span class="badge badge-outline-gold">Vendor Profile</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+            <partial name="_VendorForm" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

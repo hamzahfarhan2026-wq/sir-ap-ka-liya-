@@ -1,0 +1,183 @@
+@model FeedbackReplyViewModel
+@{
+    var ticket = ViewData["Ticket"] as CustomerFeedback;
+    ViewData["Title"] = ticket is null ? "Feedback Ticket" : $"Ticket {ticket.TicketNumber}";
+
+    string StatusBadge(FeedbackStatus status) => status == FeedbackStatus.Open ? "badge-charcoal" : "badge-gold";
+
+    string CategoryBadge(FeedbackCategory category) => category switch
+    {
+        FeedbackCategory.Complaint => "badge-obsidian",
+        FeedbackCategory.Inquiry => "badge-charcoal",
+        FeedbackCategory.Feedback => "badge-gold",
+        _ => "badge-muted"
+    };
+}
+
+@if (ticket is null)
+{
+    <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-message"></use></svg>
+        </div>
+        <h4>Feedback Ticket Unavailable</h4>
+        <p>The ticket details could not be loaded. Please return to the feedback inbox and try again.</p>
+        <a class="btn btn-gold px-4" asp-action="Index">Back to Feedback Inbox</a>
+    </div>
+}
+else
+{
+    <div class="page-heading">
+        <div>
+            <span class="section-eyebrow">Service Desk &middot; Feedback Ticket</span>
+            <h2>Ticket @ticket.TicketNumber</h2>
+            <p>Review the customer's full message and send an official reply. Replying automatically resolves the ticket.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Feedback Inbox</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        @* ------------------------- Ticket & message ------------------------- *@
+        <div class="col-lg-8">
+            <div class="luxury-card mb-4">
+                <div class="luxury-card-header">
+                    <h3>Customer Message</h3>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="badge @CategoryBadge(ticket.Category)">@ticket.Category</span>
+                        <span class="badge @StatusBadge(ticket.Status)">@ticket.Status</span>
+                    </div>
+                </div>
+                <div class="luxury-card-body">
+                    <div class="detail-grid mb-3">
+                        <div class="detail-item">
+                            <span class="detail-label">Ticket Number</span>
+                            <span class="detail-value">@ticket.TicketNumber</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Submitted At</span>
+                            <span class="detail-value">@ticket.SubmittedAt.ToString("dd MMM yyyy, hh:mm tt")</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Customer Name</span>
+                            <span class="detail-value">@ticket.CustomerName</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Email Address</span>
+                            <span class="detail-value">@ticket.Email</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Phone Number</span>
+                            <span class="detail-value">@ticket.Phone</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Account Number</span>
+                            <span class="detail-value">@(string.IsNullOrWhiteSpace(ticket.AccountNumber) ? "Not provided" : ticket.AccountNumber)</span>
+                        </div>
+                    </div>
+
+                    <span class="detail-label">Full Message</span>
+                    <div class="remarks-box" style="white-space: pre-wrap;">@ticket.Message</div>
+                </div>
+            </div>
+
+            @* -------------------------- Reply panel ------------------------- *@
+            <div class="luxury-card">
+                <div class="luxury-card-header">
+                    <h3>Administrator Reply</h3>
+                    @if (ticket.Status == FeedbackStatus.Resolved)
+                    {
+                        <span class="badge badge-gold">Resolved</span>
+                    }
+                    else
+                    {
+                        <span class="badge badge-charcoal">Awaiting Reply</span>
+                    }
+                </div>
+                <div class="luxury-card-body">
+                    @if (!string.IsNullOrWhiteSpace(ticket.AdminReply))
+                    {
+                        <div class="mb-3">
+                            <span class="detail-label">Current Saved Reply</span>
+                            <div class="remarks-box" style="white-space: pre-wrap;">@ticket.AdminReply</div>
+                        </div>
+                    }
+
+                    <form asp-action="Reply" asp-route-id="@Model.Id" method="post">
+                        <input type="hidden" asp-for="Id" />
+                        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+                        <div class="reply-panel">
+                            <label asp-for="AdminReply" class="form-label"></label>
+                            <textarea asp-for="AdminReply" class="form-control" rows="6"
+                                      placeholder="Write a clear, helpful reply to the customer..."></textarea>
+                            <span asp-validation-for="AdminReply" class="field-validation-error"></span>
+                            <div class="form-hint">
+                                Saving a reply automatically sets this ticket's status to <strong>Resolved</strong>.
+                                @if (ticket.Status == FeedbackStatus.Resolved)
+                                {
+                                    <text>You may update the existing reply at any time.</text>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-gold px-4">
+                                @(ticket.Status == FeedbackStatus.Resolved ? "Update Reply" : "Send Reply & Resolve Ticket")
+                            </button>
+                            <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        @* ------------------------- Ticket summary side --------------------- *@
+        <div class="col-lg-4">
+            <div class="luxury-card mb-4">
+                <div class="luxury-card-header">
+                    <h3>Ticket Snapshot</h3>
+                    <span class="badge badge-outline-gold">Service Desk</span>
+                </div>
+                <div class="luxury-card-body d-flex flex-column gap-3">
+                    <div class="detail-item">
+                        <span class="detail-label">Ticket Number</span>
+                        <span class="detail-value" style="font-family: Consolas, 'Courier New', monospace;">@ticket.TicketNumber</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Handling Status</span>
+                        <span class="detail-value"><span class="badge @StatusBadge(ticket.Status)">@ticket.Status</span></span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Category</span>
+                        <span class="detail-value"><span class="badge @CategoryBadge(ticket.Category)">@ticket.Category</span></span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Received</span>
+                        <span class="detail-value">@ticket.SubmittedAt.ToString("dd MMM yyyy, hh:mm tt")</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="luxury-card">
+                <div class="luxury-card-header">
+                    <h3>Resolution Workflow</h3>
+                    <span class="badge badge-outline-gold">How It Works</span>
+                </div>
+                <div class="luxury-card-body">
+                    <ul class="mb-0 ps-3" style="color: var(--muted); font-size: 0.85rem; line-height: 1.8;">
+                        <li>Read the customer's full message carefully and verify any account or contact details.</li>
+                        <li>Write a complete reply in the Administrator Reply panel.</li>
+                        <li>Saving the reply automatically marks the ticket as <strong>Resolved</strong>.</li>
+                        <li>The customer can reference their <strong>@ticket.TicketNumber</strong> when following up.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

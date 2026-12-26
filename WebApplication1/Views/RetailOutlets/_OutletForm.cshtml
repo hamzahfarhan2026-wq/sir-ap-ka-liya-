@@ -1,0 +1,52 @@
+@model RetailOutletFormViewModel
+@{
+    var isCreate = Model.Id == 0;
+}
+
+<input type="hidden" asp-for="Id" />
+
+<div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+<div class="form-grid">
+    <div>
+        <label asp-for="OutletCode" class="form-label"></label>
+        <input asp-for="OutletCode" class="form-control" placeholder="e.g. OUT-004" autocomplete="off" />
+        <span asp-validation-for="OutletCode" class="field-validation-error"></span>
+        <div class="form-hint">A short unique code used on orders, reports and staff postings.</div>
+    </div>
+
+    <div>
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" placeholder="e.g. Nexus Peshawar Saddar Branch" />
+        <span asp-validation-for="Name" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="City" class="form-label"></label>
+        <input asp-for="City" class="form-control" placeholder="e.g. Peshawar" />
+        <span asp-validation-for="City" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="ContactNumber" class="form-label"></label>
+        <input asp-for="ContactNumber" class="form-control" placeholder="e.g. 091-1234567" autocomplete="tel" />
+        <span asp-validation-for="ContactNumber" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="ManagerName" class="form-label"></label>
+        <input asp-for="ManagerName" class="form-control" placeholder="Full name of the outlet manager" />
+        <span asp-validation-for="ManagerName" class="field-validation-error"></span>
+    </div>
+
+    <div class="form-span-2">
+        <label asp-for="Address" class="form-label"></label>
+        <textarea asp-for="Address" class="form-control" rows="3" placeholder="Street address, area, city"></textarea>
+        <span asp-validation-for="Address" class="field-validation-error"></span>
+    </div>
+</div>
+
+<div class="form-actions">
+    <button type="submit" class="btn btn-gold px-4">@(isCreate ? "Create Outlet" : "Save Changes")</button>
+    <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+</div>

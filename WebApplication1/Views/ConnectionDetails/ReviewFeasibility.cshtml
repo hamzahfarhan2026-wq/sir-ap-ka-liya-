@@ -1,0 +1,165 @@
+@model FeasibilityReviewViewModel
+@{
+    var order = Model.Order;
+    ViewData["Title"] = "Feasibility Review";
+
+    string TypeLabel(ConnectionType? type) => type switch
+    {
+        ConnectionType.DialUp => "Dial-Up",
+        ConnectionType.Broadband => "Broadband",
+        ConnectionType.Landline => "Landline",
+        _ => "—"
+    };
+}
+
+@if (order is null)
+{
+    <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-orders"></use></svg>
+        </div>
+        <h4>Service Order Unavailable</h4>
+        <p>The service order for this feasibility review could not be loaded. Please return to the technical workspace and try again.</p>
+        <a class="btn btn-gold px-4" asp-action="Index">Back to Connections</a>
+    </div>
+}
+else
+{
+    <div class="page-heading">
+        <div>
+            <span class="section-eyebrow">Field Operations &middot; Technical Feasibility</span>
+            <h2>Feasibility Review</h2>
+            <p>Record whether the service can be provided at the customer's installation location. Remarks are mandatory for both decisions.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Connections</a>
+            <a class="btn btn-outline-gold-dark px-4" asp-controller="ServiceOrders" asp-action="Details" asp-route-id="@order.Id">View Order</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        @* ------------------------ Decision form ------------------------- *@
+        <div class="col-lg-7">
+            <div class="luxury-card">
+                <div class="luxury-card-header">
+                    <h3>Review Order @order.OrderNumber</h3>
+                    <span class="badge badge-charcoal">Pending Review</span>
+                </div>
+                <div class="luxury-card-body">
+                    <form asp-action="ReviewFeasibility" method="post">
+                        <input type="hidden" asp-for="OrderId" />
+
+                        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+                        <div class="mb-3">
+                            <span class="form-label d-block">Feasibility Decision</span>
+                            <div class="d-flex flex-column gap-2">
+                                <label class="radio-option" for="decisionFeasible">
+                                    <input type="radio" id="decisionFeasible" name="Decision" value="@FeasibilityStatus.Feasible"
+                                           checked="@(Model.Decision != FeasibilityStatus.NotFeasible)" />
+                                    <span>
+                                        <strong>Feasible &mdash; service can be provided</strong>
+                                        <small>The order becomes <strong>Feasibility Checked</strong> and moves into the ready-for-installation queue for connection activation.</small>
+                                    </span>
+                                </label>
+                                <label class="radio-option" for="decisionNotFeasible">
+                                    <input type="radio" id="decisionNotFeasible" name="Decision" value="@FeasibilityStatus.NotFeasible"
+                                           checked="@(Model.Decision == FeasibilityStatus.NotFeasible)" />
+                                    <span>
+                                        <strong>Not Feasible &mdash; cancel the order</strong>
+                                        <small>The feasibility result is marked <strong>Not Feasible</strong> and the order is <strong>Cancelled</strong>. It cannot be activated.</small>
+                                    </span>
+                                </label>
+                            </div>
+                            <span asp-validation-for="Decision" class="field-validation-error"></span>
+                        </div>
+
+                        <div class="mb-2">
+                            <label asp-for="FeasibilityRemarks" class="form-label"></label>
+                            <textarea asp-for="FeasibilityRemarks" class="form-control" rows="5" maxlength="500"
+                                      placeholder="Explain the technical findings, for example: fibre port available at the pole, installation route clear, or area not covered by the network..."></textarea>
+                            <span asp-validation-for="FeasibilityRemarks" class="field-validation-error"></span>
+                            <div class="form-hint">
+                                Mandatory (up to 500 characters). These remarks are stored on the service order and shown live to the retail desk and customer tracking pages.
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-gold px-4">Save Feasibility Result</button>
+                            <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        @* ------------------------ Order summary ------------------------- *@
+        <div class="col-lg-5">
+            <div class="luxury-card mb-4">
+                <div class="luxury-card-header">
+                    <h3>Order Summary</h3>
+                    <span class="badge badge-outline-gold">Booked Order</span>
+                </div>
+                <div class="luxury-card-body d-flex flex-column gap-3">
+                    <div class="detail-item">
+                        <span class="detail-label">Order Number</span>
+                        <span class="detail-value"><span class="code-chip">@order.OrderNumber</span></span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Customer</span>
+                        <span class="detail-value">@(order.Customer?.FullName ?? "—")</span>
+                        <div style="color: var(--muted); font-size: 0.78rem; margin-top: 0.2rem;">
+                            @(order.Customer?.Phone ?? "—") &middot; CNIC/ID: @(order.Customer?.CNIC_Or_ID ?? "—")
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Installation Address</span>
+                        <span class="detail-value">@(order.Customer?.InstallationAddress ?? "—"), @(order.Customer?.City ?? "—")</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Service Plan</span>
+                        <span class="detail-value">
+                            @(order.Plan?.PlanName ?? "—")
+                            <span style="color: var(--muted); font-weight: 500;">(@(order.Plan?.PlanCode ?? "—") &middot; @TypeLabel(order.Plan?.ConnectionType))</span>
+                        </span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Booking Outlet</span>
+                        <span class="detail-value">
+                            @(order.Outlet?.Name ?? "—")
+                            @if (order.Outlet is not null)
+                            {
+                                <span style="color: var(--muted); font-weight: 500;">(@order.Outlet.OutletCode &middot; @order.Outlet.City)</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Booked On / Booked By</span>
+                        <span class="detail-value">@order.OrderDate.ToString("dd MMM yyyy, hh:mm tt")</span>
+                        <div style="color: var(--muted); font-size: 0.78rem; margin-top: 0.2rem;">
+                            @(order.CreatedByEmployee?.FullName ?? "—") @(string.IsNullOrWhiteSpace(order.CreatedByEmployee?.EmployeeCode) ? string.Empty : $"({order.CreatedByEmployee!.EmployeeCode})")
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="luxury-card">
+                <div class="luxury-card-header">
+                    <h3>What Happens Next</h3>
+                    <span class="badge badge-outline-gold">Workflow</span>
+                </div>
+                <div class="luxury-card-body">
+                    <ul class="mb-0 ps-3" style="color: var(--muted); font-size: 0.85rem; line-height: 1.8;">
+                        <li><strong>Feasible:</strong> the order status changes to <strong>Feasibility Checked</strong> and appears in the activation queue.</li>
+                        <li><strong>Not Feasible:</strong> the order status changes to <strong>Cancelled</strong> and no connection can be activated.</li>
+                        <li>Feasibility remarks are mandatory and remain attached to the order for the retail desk and customer updates.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

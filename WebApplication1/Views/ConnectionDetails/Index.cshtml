@@ -1,0 +1,351 @@
+@model ConnectionDetailsIndexViewModel
+@{
+    ViewData["Title"] = "Connections";
+
+    string TypeLabel(ConnectionType? type) => type switch
+    {
+        ConnectionType.DialUp => "Dial-Up",
+        ConnectionType.Broadband => "Broadband",
+        ConnectionType.Landline => "Landline",
+        _ => "—"
+    };
+
+    string OrderLabel(OrderStatus status) => status switch
+    {
+        OrderStatus.FeasibilityChecked => "Feasibility Checked",
+        OrderStatus.TemporarilyDisconnected => "Temporarily Disconnected",
+        OrderStatus.PermanentlyDisconnected => "Permanently Disconnected",
+        _ => status.ToString()
+    };
+
+    string OrderBadge(OrderStatus status) => status switch
+    {
+        OrderStatus.Active => "badge-gold",
+        OrderStatus.Booked or OrderStatus.FeasibilityChecked => "badge-charcoal",
+        _ => "badge-muted"
+    };
+
+    string ConnectionBadge(ConnectionStatus status) => status switch
+    {
+        ConnectionStatus.Active => "badge-gold",
+        ConnectionStatus.Suspended => "badge-charcoal",
+        _ => "badge-muted"
+    };
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Field Operations</span>
+        <h2>Connections</h2>
+        <p>Review the technical feasibility of booked orders, activate feasible connections by issuing equipment, and manage the connection lifecycle.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="ServiceOrders" asp-action="Index">Service Orders</a>
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="EquipmentInventories" asp-action="Index">Equipment Inventory</a>
+    </div>
+</div>
+
+@* ------------------------------ KPI strip ------------------------------- *@
+<div class="kpi-grid mb-4">
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Pending Feasibility</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.PendingFeasibilityOrders.Count</div>
+        <div class="stat-note">Booked orders awaiting technical review</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Ready for Installation</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-link"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.ReadyForInstallationOrders.Count</div>
+        <div class="stat-note">Feasible orders without a connection yet</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Active Connections</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-spark"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.ActiveConnectionCount</div>
+        <div class="stat-note">@Model.TerminatedConnectionCount terminated on record</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Suspended Connections</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-shield"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.SuspendedConnectionCount</div>
+        <div class="stat-note">Temporarily disconnected and awaiting reactivation</div>
+    </div>
+</div>
+
+@* ------------------------ 1. Feasibility queue -------------------------- *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Feasibility Check Queue</h3>
+        <span class="badge badge-outline-gold">@Model.PendingFeasibilityOrders.Count pending</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.PendingFeasibilityOrders.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Order</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Service Plan</th>
+                            <th scope="col">Outlet</th>
+                            <th scope="col">Booked By</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var order in Model.PendingFeasibilityOrders)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="code-chip">@order.OrderNumber</span>
+                                    <div style="color: var(--muted); font-size: 0.74rem; margin-top: 0.3rem;">
+                                        @order.OrderDate.ToString("dd MMM yyyy, hh:mm tt")
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="color: var(--obsidian); font-size: 0.86rem;">@(order.Customer?.FullName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        @(order.Customer?.Phone ?? "—") &middot; @(order.Customer?.City ?? "—")
+                                    </div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">CNIC/ID: @(order.Customer?.CNIC_Or_ID ?? "—")</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="font-size: 0.86rem;">@(order.Plan?.PlanName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        @(order.Plan?.PlanCode ?? "—") &middot; @TypeLabel(order.Plan?.ConnectionType)
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@(order.Outlet?.Name ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">@(order.Outlet?.OutletCode ?? string.Empty)</div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@(order.CreatedByEmployee?.FullName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">@(order.CreatedByEmployee?.EmployeeCode ?? string.Empty)</div>
+                                </td>
+                                <td>
+                                    <div class="table-actions justify-content-end">
+                                        <a class="btn btn-xs-luxury btn-gold" asp-action="ReviewFeasibility" asp-route-id="@order.Id">Review Feasibility</a>
+                                        <a class="btn btn-xs-luxury btn-outline-gold-dark" asp-controller="ServiceOrders" asp-action="Details" asp-route-id="@order.Id">View Order</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="remarks-box">
+                No service orders are waiting for a feasibility check. New bookings appear here as soon as the retail desk books them.
+            </div>
+        }
+    </div>
+</div>
+
+@* ------------------- 2. Feasible orders ready for activation ----------- *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Ready for Installation &amp; Activation</h3>
+        <span class="badge badge-outline-gold">@Model.ReadyForInstallationOrders.Count ready</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.ReadyForInstallationOrders.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Order</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Service Plan</th>
+                            <th scope="col">Outlet</th>
+                            <th scope="col">Feasibility Remarks</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var order in Model.ReadyForInstallationOrders)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="code-chip">@order.OrderNumber</span>
+                                    <div style="color: var(--muted); font-size: 0.74rem; margin-top: 0.3rem;">
+                                        @order.OrderDate.ToString("dd MMM yyyy")
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="color: var(--obsidian); font-size: 0.86rem;">@(order.Customer?.FullName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">@(order.Customer?.Phone ?? "—") &middot; @(order.Customer?.City ?? "—")</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="font-size: 0.86rem;">@(order.Plan?.PlanName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        @(order.Plan?.PlanCode ?? "—") &middot; @TypeLabel(order.Plan?.ConnectionType)
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@(order.Outlet?.Name ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">@(order.Outlet?.OutletCode ?? string.Empty)</div>
+                                </td>
+                                <td style="max-width: 280px;">
+                                    <div class="remarks-box" style="padding: 0.45rem 0.6rem; font-size: 0.78rem; line-height: 1.5;">
+                                        @(string.IsNullOrWhiteSpace(order.FeasibilityRemarks) ? "No remarks recorded." : order.FeasibilityRemarks)
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="table-actions justify-content-end">
+                                        <a class="btn btn-xs-luxury btn-gold" asp-action="Activate" asp-route-id="@order.Id">Activate Connection</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="remarks-box">
+                No feasible orders are waiting for activation. Mark a pending order as <strong>Feasible</strong> in the queue above and it will appear here for installation.
+            </div>
+        }
+    </div>
+</div>
+
+@* ---------------------- 3. Existing connection lifecycle ---------------- *@
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>Connection Lifecycle</h3>
+        <span class="badge badge-outline-gold">@Model.Connections.Count connection@(Model.Connections.Count == 1 ? string.Empty : "s")</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.Connections.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Order &amp; Customer</th>
+                            <th scope="col">Service Plan</th>
+                            <th scope="col">Connection</th>
+                            <th scope="col">Activated On</th>
+                            <th scope="col">Technician</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Lifecycle Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var connection in Model.Connections)
+                        {
+                            var order = connection.Order;
+                            <tr>
+                                <td>
+                                    <span class="code-chip">@(order?.OrderNumber ?? "—")</span>
+                                    <div class="fw-semibold" style="color: var(--obsidian); font-size: 0.86rem; margin-top: 0.35rem;">
+                                        @(order?.Customer?.FullName ?? "—")
+                                    </div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        @if (!string.IsNullOrWhiteSpace(order?.Customer?.AccountNumber))
+                                        {
+                                            <span>A/C @order!.Customer!.AccountNumber</span>
+                                        }
+                                        else
+                                        {
+                                            <span>No account number</span>
+                                        }
+                                        &middot; @(order?.Outlet?.OutletCode ?? "—")
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="font-size: 0.86rem;">@(order?.Plan?.PlanName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        @(order?.Plan?.PlanCode ?? "—") &middot; @TypeLabel(order?.Plan?.ConnectionType)
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;"><strong>IP/Line:</strong> @connection.IPAddressOrLineNumber</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        Router S/N: @(string.IsNullOrWhiteSpace(connection.RouterSerialNumber) ? "Not recorded" : connection.RouterSerialNumber)
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@connection.ActivationDate.ToString("dd MMM yyyy")</div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">@connection.ActivationDate.ToString("HH:mm") UTC</div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@(connection.AssignedTechnician?.FullName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">@(connection.AssignedTechnician?.EmployeeCode ?? string.Empty)</div>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-column gap-1 align-items-start">
+                                        <span class="badge @ConnectionBadge(connection.Status)" title="Connection status">@connection.Status</span>
+                                        @if (order is not null)
+                                        {
+                                            <span class="badge @OrderBadge(order.OrderStatus)" title="Synchronized order status">@OrderLabel(order.OrderStatus)</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="table-actions justify-content-end">
+                                        @if (connection.Status == ConnectionStatus.Active)
+                                        {
+                                            <form asp-action="ChangeStatus" asp-route-id="@connection.Id" method="post"
+                                                  onsubmit="return confirm('Temporarily suspend the connection for order @(order?.OrderNumber)? The order will become Temporarily Disconnected.');">
+                                                <input type="hidden" name="status" value="@ConnectionStatus.Suspended" />
+                                                <button type="submit" class="btn btn-xs-luxury btn-outline-gold-dark">Suspend</button>
+                                            </form>
+                                            <form asp-action="ChangeStatus" asp-route-id="@connection.Id" method="post"
+                                                  onsubmit="return confirm('Permanently disconnect the connection for order @(order?.OrderNumber)? This cannot be undone.');">
+                                                <input type="hidden" name="status" value="@ConnectionStatus.Terminated" />
+                                                <button type="submit" class="btn btn-xs-luxury btn-obsidian">Terminate</button>
+                                            </form>
+                                        }
+                                        else if (connection.Status == ConnectionStatus.Suspended)
+                                        {
+                                            <form asp-action="ChangeStatus" asp-route-id="@connection.Id" method="post"
+                                                  onsubmit="return confirm('Reactivate the connection for order @(order?.OrderNumber)? The order will become Active again.');">
+                                                <input type="hidden" name="status" value="@ConnectionStatus.Active" />
+                                                <button type="submit" class="btn btn-xs-luxury btn-gold">Reactivate</button>
+                                            </form>
+                                            <form asp-action="ChangeStatus" asp-route-id="@connection.Id" method="post"
+                                                  onsubmit="return confirm('Permanently disconnect the connection for order @(order?.OrderNumber)? This cannot be undone.');">
+                                                <input type="hidden" name="status" value="@ConnectionStatus.Terminated" />
+                                                <button type="submit" class="btn btn-xs-luxury btn-obsidian">Terminate</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-muted">Permanently Disconnected</span>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-link"></use></svg>
+                </div>
+                <h4>No Connections Activated Yet</h4>
+                <p>Once a feasible order is activated, its connection record, account number, installed equipment details and lifecycle controls will appear here.</p>
+            </div>
+        }
+    </div>
+</div>

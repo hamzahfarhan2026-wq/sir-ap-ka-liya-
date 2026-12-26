@@ -1,0 +1,219 @@
+@model ActivateConnectionViewModel
+@{
+    var order = Model.Order;
+    ViewData["Title"] = "Activate Connection";
+
+    string TypeLabel(ConnectionType? type) => type switch
+    {
+        ConnectionType.DialUp => "Dial-Up",
+        ConnectionType.Broadband => "Broadband",
+        ConnectionType.Landline => "Landline",
+        _ => "—"
+    };
+}
+
+@if (order is null)
+{
+    <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-link"></use></svg>
+        </div>
+        <h4>Service Order Unavailable</h4>
+        <p>The service order for this activation could not be loaded. Please return to the technical workspace and try again.</p>
+        <a class="btn btn-gold px-4" asp-action="Index">Back to Connections</a>
+    </div>
+}
+else
+{
+    // Split the in-stock items so equipment held at the order's own outlet is
+    // offered first; cross-outlet items remain selectable in a separate group.
+    var orderOutletId = order.OutletId;
+    var orderOutletCode = order.Outlet?.OutletCode ?? "Order Outlet";
+    var sameOutletItems = Model.AvailableEquipment.Where(e => e.OutletId == orderOutletId).ToList();
+    var otherOutletItems = Model.AvailableEquipment.Where(e => e.OutletId != orderOutletId).ToList();
+    var hasEquipment = Model.AvailableEquipment.Any();
+
+    <div class="page-heading">
+        <div>
+            <span class="section-eyebrow">Field Operations &middot; Connection Activation</span>
+            <h2>Activate Connection</h2>
+            <p>Install the service for order <strong>@order.OrderNumber</strong>: issue an in-stock equipment item, record the connection identifiers and activate the customer account.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Connections</a>
+            <a class="btn btn-outline-gold-dark px-4" asp-controller="EquipmentInventories" asp-action="Index">Equipment Inventory</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        @* ------------------------ Activation form ----------------------- *@
+        <div class="col-lg-7">
+            <div class="luxury-card">
+                <div class="luxury-card-header">
+                    <h3>Installation &amp; Equipment Issue</h3>
+                    <span class="badge badge-gold">Feasible &middot; Ready</span>
+                </div>
+                <div class="luxury-card-body">
+                    <form asp-action="Activate" method="post">
+                        <input type="hidden" asp-for="OrderId" />
+
+                        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+                        @if (!hasEquipment)
+                        {
+                            <div class="alert alert-warning mb-3" role="alert">
+                                <strong>No equipment in stock.</strong>
+                                Every inventory line currently has zero units available, so this connection cannot be activated yet.
+                                <a asp-controller="EquipmentInventories" asp-action="Index">Open Equipment Inventory</a> to restock items first.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="remarks-box mb-3">
+                                Equipment at this order's outlet (<strong>@orderOutletCode</strong>) is listed first. Issuing an item reduces its stock by one;
+                                zero-stock items are excluded and cannot be selected. If you issue from another outlet, the transfer is logged.
+                            </div>
+                        }
+
+                        <div class="form-grid">
+                            <div class="form-span-2">
+                                <label asp-for="EquipmentInventoryId" class="form-label"></label>
+                                <select asp-for="EquipmentInventoryId" class="form-select">
+                                    <option value="">— Select an in-stock equipment item —</option>
+                                    @if (sameOutletItems.Any())
+                                    {
+                                        <optgroup label="At this order's outlet (@orderOutletCode)">
+                                            @foreach (var item in sameOutletItems)
+                                            {
+                                                <option value="@item.Id" selected="@(Model.EquipmentInventoryId == item.Id)">
+                                                    @item.ItemName (@item.Category) — @item.QuantityInStock in stock — Rs. @item.UnitPrice.ToString("N2")
+                                                </option>
+                                            }
+                                        </optgroup>
+                                    }
+                                    @if (otherOutletItems.Any())
+                                    {
+                                        <optgroup label="Other outlets (cross-outlet issue)">
+                                            @foreach (var item in otherOutletItems)
+                                            {
+                                                <option value="@item.Id" selected="@(Model.EquipmentInventoryId == item.Id)">
+                                                    @item.ItemName (@item.Category) — @(item.Outlet?.OutletCode ?? "Outlet") — @item.QuantityInStock in stock — Rs. @item.UnitPrice.ToString("N2")
+                                                </option>
+                                            }
+                                        </optgroup>
+                                    }
+                                </select>
+                                <span asp-validation-for="EquipmentInventoryId" class="field-validation-error"></span>
+                                <div class="form-hint">Only items with stock greater than zero are shown. One unit is deducted from the selected item when activation succeeds.</div>
+                            </div>
+
+                            <div>
+                                <label asp-for="IPAddressOrLineNumber" class="form-label"></label>
+                                <input asp-for="IPAddressOrLineNumber" class="form-control" maxlength="50"
+                                       placeholder="e.g. 10.24.16.108 or 021-34567890" autocomplete="off" />
+                                <span asp-validation-for="IPAddressOrLineNumber" class="field-validation-error"></span>
+                                <div class="form-hint">Enter the assigned IP address for Broadband/Dial-Up, or the telephone line number for a Landline connection.</div>
+                            </div>
+
+                            <div>
+                                <label asp-for="RouterSerialNumber" class="form-label"></label>
+                                <input asp-for="RouterSerialNumber" class="form-control" maxlength="50"
+                                       placeholder="e.g. RTR-C6-2026-00125 (optional)" autocomplete="off" />
+                                <span asp-validation-for="RouterSerialNumber" class="field-validation-error"></span>
+                                <div class="form-hint">Optional serial number printed on the router or device installed at the customer's premises.</div>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-gold px-4" disabled="@(!hasEquipment)">Activate &amp; Issue Equipment</button>
+                            <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        @* ------------------------ Order summary ------------------------- *@
+        <div class="col-lg-5">
+            <div class="luxury-card mb-4">
+                <div class="luxury-card-header">
+                    <h3>Order Summary</h3>
+                    <span class="badge badge-gold">Feasibility Checked</span>
+                </div>
+                <div class="luxury-card-body d-flex flex-column gap-3">
+                    <div class="detail-item">
+                        <span class="detail-label">Order Number</span>
+                        <span class="detail-value"><span class="code-chip">@order.OrderNumber</span></span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Customer</span>
+                        <span class="detail-value">@(order.Customer?.FullName ?? "—")</span>
+                        <div style="color: var(--muted); font-size: 0.78rem; margin-top: 0.2rem;">
+                            @(order.Customer?.Phone ?? "—") &middot; CNIC/ID: @(order.Customer?.CNIC_Or_ID ?? "—")
+                        </div>
+                        <div style="color: var(--muted); font-size: 0.78rem;">
+                            @(order.Customer?.InstallationAddress ?? "—"), @(order.Customer?.City ?? "—")
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Account Number</span>
+                        <span class="detail-value">
+                            @if (string.IsNullOrWhiteSpace(order.Customer?.AccountNumber))
+                            {
+                                <span class="badge badge-charcoal">Will be generated on activation</span>
+                            }
+                            else
+                            {
+                                <span class="code-chip">@order.Customer!.AccountNumber</span>
+                                <div style="color: var(--muted); font-size: 0.76rem; font-weight: 500; margin-top: 0.25rem;">Existing account number will be kept.</div>
+                            }
+                        </span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Service Plan</span>
+                        <span class="detail-value">
+                            @(order.Plan?.PlanName ?? "—")
+                            <span style="color: var(--muted); font-weight: 500;">(@(order.Plan?.PlanCode ?? "—") &middot; @TypeLabel(order.Plan?.ConnectionType))</span>
+                        </span>
+                        <div style="color: var(--muted); font-size: 0.78rem; margin-top: 0.2rem;">
+                            Monthly rental Rs. @((order.Plan?.MonthlyRental ?? 0m).ToString("N2")) &middot; Security deposit Rs. @((order.Plan?.SecurityDeposit ?? 0m).ToString("N2"))
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Booking Outlet</span>
+                        <span class="detail-value">
+                            @(order.Outlet?.Name ?? "—")
+                            @if (order.Outlet is not null)
+                            {
+                                <span style="color: var(--muted); font-weight: 500;">(@order.Outlet.OutletCode &middot; @order.Outlet.City)</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Technical Feasibility Remarks</span>
+                        <span class="detail-value" style="font-weight: 500;">@(string.IsNullOrWhiteSpace(order.FeasibilityRemarks) ? "No remarks recorded." : order.FeasibilityRemarks)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="luxury-card">
+                <div class="luxury-card-header">
+                    <h3>What Happens On Activation</h3>
+                    <span class="badge badge-outline-gold">Atomic Update</span>
+                </div>
+                <div class="luxury-card-body">
+                    <ul class="mb-0 ps-3" style="color: var(--muted); font-size: 0.85rem; line-height: 1.8;">
+                        <li>A unique <strong>10-digit account number</strong> is generated for the customer if one is not already on file.</li>
+                        <li>A connection record is created with status <strong>Active</strong>, the activation timestamp in UTC and you as the assigned technician.</li>
+                        <li>The service order is marked <strong>Active</strong>, keeping it synchronized with the connection.</li>
+                        <li>The selected equipment item's stock is reduced by <strong>1 unit</strong>; activation is blocked when stock is zero.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

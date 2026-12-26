@@ -1,0 +1,80 @@
+@model EquipmentInventoryFormViewModel
+@{
+    var isCreate = Model.Id == 0;
+}
+
+@* Shared equipment form used by EquipmentInventories/Create and Edit. *@
+<input type="hidden" asp-for="Id" />
+
+<div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+<div class="form-grid">
+    <div class="form-span-2">
+        <label asp-for="ItemName" class="form-label"></label>
+        <input asp-for="ItemName" class="form-control" placeholder="e.g. TP-Link Archer C6 Dual-Band Router" autocomplete="off" />
+        <span asp-validation-for="ItemName" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="Category" class="form-label"></label>
+        <input asp-for="Category" class="form-control" list="equipmentCategoryOptions" placeholder="e.g. Router, Modem, Fiber Cable or Landline Set" autocomplete="off" />
+        <datalist id="equipmentCategoryOptions">
+            <option value="Router"></option>
+            <option value="Modem"></option>
+            <option value="Fiber Cable"></option>
+            <option value="Landline Set"></option>
+            <option value="Accessory"></option>
+        </datalist>
+        <span asp-validation-for="Category" class="field-validation-error"></span>
+        <div class="form-hint">Pick a suggested category or type a new one. Categories are used as filters in the inventory register.</div>
+    </div>
+
+    <div>
+        <label asp-for="VendorId" class="form-label"></label>
+        <select asp-for="VendorId" class="form-select">
+            <option value="">— Select the supplying vendor —</option>
+            @foreach (var vendor in Model.Vendors)
+            {
+                <option value="@vendor.Id" selected="@(Model.VendorId == vendor.Id)">@vendor.VendorName &mdash; @vendor.ContactPerson</option>
+            }
+        </select>
+        <span asp-validation-for="VendorId" class="field-validation-error"></span>
+        <div class="form-hint">Vendors are maintained in the Vendors module.</div>
+    </div>
+
+    <div>
+        <label asp-for="OutletId" class="form-label"></label>
+        <select asp-for="OutletId" class="form-select">
+            <option value="">— Select the retail outlet storing this item —</option>
+            @foreach (var outlet in Model.Outlets)
+            {
+                <option value="@outlet.Id" selected="@(Model.OutletId == outlet.Id)">@outlet.OutletCode &middot; @outlet.Name (@outlet.City)</option>
+            }
+        </select>
+        <span asp-validation-for="OutletId" class="field-validation-error"></span>
+        <div class="form-hint">The outlet whose stock is decremented when this item is issued during connection activation.</div>
+    </div>
+
+    <div>
+        <label asp-for="UnitPrice" class="form-label"></label>
+        <input asp-for="UnitPrice" class="form-control" type="number" step="0.01" min="0.01" placeholder="0.00" />
+        <span asp-validation-for="UnitPrice" class="field-validation-error"></span>
+        <div class="form-hint">Price per unit in PKR.</div>
+    </div>
+
+    <div>
+        <label asp-for="QuantityInStock" class="form-label"></label>
+        <input asp-for="QuantityInStock" class="form-control" type="number" step="1" min="0" max="1000000" />
+        <span asp-validation-for="QuantityInStock" class="field-validation-error"></span>
+        <div class="form-hint">
+            @(isCreate
+                ? "Initial units available in stock. The last restocked date is recorded as now."
+                : "Stock at or below 5 units is flagged as low stock. Increasing this quantity updates the last restocked date.")
+        </div>
+    </div>
+</div>
+
+<div class="form-actions">
+    <button type="submit" class="btn btn-gold px-4">@(isCreate ? "Add Equipment Item" : "Save Changes")</button>
+    <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+</div>

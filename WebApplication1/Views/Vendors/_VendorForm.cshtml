@@ -1,0 +1,46 @@
+@model VendorFormViewModel
+@{
+    var isCreate = Model.Id == 0;
+}
+
+<input type="hidden" asp-for="Id" />
+
+<div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+<div class="form-grid">
+    <div>
+        <label asp-for="VendorName" class="form-label"></label>
+        <input asp-for="VendorName" class="form-control" placeholder="e.g. Horizon Networks" />
+        <span asp-validation-for="VendorName" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="ContactPerson" class="form-label"></label>
+        <input asp-for="ContactPerson" class="form-control" placeholder="Full name of the primary contact" />
+        <span asp-validation-for="ContactPerson" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="Phone" class="form-label"></label>
+        <input asp-for="Phone" class="form-control" placeholder="e.g. 042-1234567" autocomplete="tel" />
+        <span asp-validation-for="Phone" class="field-validation-error"></span>
+    </div>
+
+    <div>
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" placeholder="sales@vendor.com (optional)" autocomplete="email" />
+        <span asp-validation-for="Email" class="field-validation-error"></span>
+    </div>
+
+    <div class="form-span-2">
+        <label asp-for="Address" class="form-label"></label>
+        <textarea asp-for="Address" class="form-control" rows="3" placeholder="Street address, area, city (optional)"></textarea>
+        <span asp-validation-for="Address" class="field-validation-error"></span>
+        <div class="form-hint">Email and address are optional; vendor name, contact person and phone number are required.</div>
+    </div>
+</div>
+
+<div class="form-actions">
+    <button type="submit" class="btn btn-gold px-4">@(isCreate ? "Create Vendor" : "Save Changes")</button>
+    <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+</div>

@@ -1,0 +1,176 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Staff Sign In";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Nexus Service Marketing</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="auth-page">
+    <main class="auth-shell">
+        @* ----------------------- Black & Gold Brand Panel ---------------------- *@
+        <section class="auth-brand-panel" aria-label="Nexus Service Marketing">
+            <a class="auth-brand" asp-controller="Home" asp-action="Index" aria-label="Nexus Service Marketing home">
+                <span class="brand-mark">N</span>
+                <span class="brand-text">
+                    <span class="brand-name">NEXUS</span>
+                    <span class="brand-tagline">Service Marketing</span>
+                </span>
+            </a>
+
+            <div class="auth-brand-content">
+                <span class="hero-eyebrow">Golden Standard of Service</span>
+                <h1>Nexus <span>Service Marketing</span></h1>
+                <div class="hero-divider"></div>
+                <p class="auth-brand-text">
+                    A unified command centre for retail outlets, service plans, field operations,
+                    billing and customer care &mdash; crafted with precision for every connection.
+                </p>
+                <ul class="auth-feature-list">
+                    <li>Role-based workspaces for Admin, Retail, Technical and Accounts teams</li>
+                    <li>End-to-end service order lifecycle, from booking to activation</li>
+                    <li>Transparent billing, payments and equipment inventory control</li>
+                    <li>Dedicated customer feedback and resolution desk</li>
+                </ul>
+            </div>
+
+            <div class="auth-brand-footer">
+                &copy; @DateTime.Now.Year Nexus Service Marketing System &middot; Authorized Personnel Only
+            </div>
+        </section>
+
+        @* ------------------------ White & Gold Login Form ---------------------- *@
+        <section class="auth-form-panel">
+            <div class="auth-form-inner">
+                <a class="auth-back-link" asp-controller="Home" asp-action="Index">&larr; Back to Public Home</a>
+
+                <span class="auth-eyebrow">Secure Staff Portal</span>
+                <h2 class="auth-title">Welcome Back</h2>
+                <p class="auth-subtitle">Sign in with your Nexus employee account to enter your role workspace.</p>
+
+                <form asp-controller="Account" asp-action="Login" method="post" autocomplete="on">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+                    <div class="auth-field">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" placeholder="name@nexus.com" autocomplete="username" autofocus />
+                        <span asp-validation-for="Email" class="field-validation-error"></span>
+                    </div>
+
+                    <div class="auth-field">
+                        <label asp-for="Password" class="form-label"></label>
+                        <div class="password-wrap">
+                            <input asp-for="Password" class="form-control" id="Password" placeholder="Enter your password" autocomplete="current-password" />
+                            <button type="button" class="password-toggle" id="togglePassword" aria-label="Show password">Show</button>
+                        </div>
+                        <span asp-validation-for="Password" class="field-validation-error"></span>
+                    </div>
+
+                    <div class="auth-actions">
+                        <div class="form-check">
+                            <input asp-for="RememberMe" class="form-check-input" />
+                            <label asp-for="RememberMe" class="form-check-label"></label>
+                        </div>
+                        <span class="auth-security-note">Staff access only</span>
+                    </div>
+
+                    <button type="submit" class="btn btn-gold auth-submit">Sign In to Workspace</button>
+                </form>
+
+                <div class="demo-divider"><span>Quick Fill Demo Credentials</span></div>
+                <p class="demo-hint">One click fills the form for a role. Then press <strong>Sign In</strong> to explore its workspace.</p>
+
+                <div class="demo-grid" role="group" aria-label="Demo credentials">
+                    <button type="button" class="demo-credential-btn"
+                            data-demo-email="admin@nexus.com" data-demo-password="Admin@123" aria-pressed="false">
+                        <span class="demo-role">Admin</span>
+                        <span class="demo-email">admin@nexus.com</span>
+                        <span class="demo-pass">Admin@123</span>
+                    </button>
+                    <button type="button" class="demo-credential-btn"
+                            data-demo-email="retail@nexus.com" data-demo-password="Retail@123" aria-pressed="false">
+                        <span class="demo-role">Retail Employee</span>
+                        <span class="demo-email">retail@nexus.com</span>
+                        <span class="demo-pass">Retail@123</span>
+                    </button>
+                    <button type="button" class="demo-credential-btn"
+                            data-demo-email="tech@nexus.com" data-demo-password="Tech@123" aria-pressed="false">
+                        <span class="demo-role">Technical Staff</span>
+                        <span class="demo-email">tech@nexus.com</span>
+                        <span class="demo-pass">Tech@123</span>
+                    </button>
+                    <button type="button" class="demo-credential-btn"
+                            data-demo-email="accounts@nexus.com" data-demo-password="Accounts@123" aria-pressed="false">
+                        <span class="demo-role">Accounts</span>
+                        <span class="demo-email">accounts@nexus.com</span>
+                        <span class="demo-pass">Accounts@123</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var emailInput = document.getElementById('Email');
+            var passwordInput = document.getElementById('Password');
+            var toggleButton = document.getElementById('togglePassword');
+            var demoButtons = document.querySelectorAll('.demo-credential-btn');
+
+            // One-click demo credential fill for each role.
+            demoButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    if (!emailInput || !passwordInput) { return; }
+
+                    emailInput.value = button.getAttribute('data-demo-email') || '';
+                    passwordInput.value = button.getAttribute('data-demo-password') || '';
+
+                    var remember = document.getElementById('RememberMe');
+                    if (remember) { remember.checked = true; }
+
+                    demoButtons.forEach(function (other) {
+                        other.classList.remove('is-selected');
+                        other.setAttribute('aria-pressed', 'false');
+                    });
+                    button.classList.add('is-selected');
+                    button.setAttribute('aria-pressed', 'true');
+
+                    // Always reveal the filled password as masked again.
+                    passwordInput.type = 'password';
+                    if (toggleButton) {
+                        toggleButton.textContent = 'Show';
+                        toggleButton.setAttribute('aria-label', 'Show password');
+                    }
+
+                    // Clear any previous client-side validation messages.
+                    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.validate) {
+                        var form = button.closest('.auth-form-panel').querySelector('form');
+                        if (form) { window.jQuery(form).validate().resetForm(); }
+                    }
+
+                    passwordInput.focus();
+                });
+            });
+
+            // Show / hide password toggle.
+            if (toggleButton && passwordInput) {
+                toggleButton.addEventListener('click', function () {
+                    var isHidden = passwordInput.type === 'password';
+                    passwordInput.type = isHidden ? 'text' : 'password';
+                    toggleButton.textContent = isHidden ? 'Hide' : 'Show';
+                    toggleButton.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+                });
+            }
+        })();
+    </script>
+</body>
+</html>

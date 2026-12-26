@@ -1,0 +1,131 @@
+@model RetailOutletIndexViewModel
+@{
+    ViewData["Title"] = "Retail Outlets";
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Operations</span>
+        <h2>Retail Outlets</h2>
+        <p>Manage Nexus branches, their managers and contact details, and see how many employees, orders and equipment items each outlet holds.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-gold px-4" asp-action="Create">Add Retail Outlet</a>
+    </div>
+</div>
+
+@* -------------------------- Search & city filter ------------------------- *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Find Retail Outlets</h3>
+        <span class="badge badge-outline-gold">@Model.Outlets.Count shown</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Index" method="get" class="search-bar" role="search">
+            <div class="search-grow">
+                <label class="form-label" for="outletSearch">Search</label>
+                <input id="outletSearch" name="search" value="@Model.Search" class="form-control"
+                       placeholder="Code, name, city, address, manager or phone" autocomplete="off" />
+            </div>
+            <div>
+                <label class="form-label" for="outletCity">City</label>
+                <select id="outletCity" name="city" class="form-select">
+                    <option value="">All Cities</option>
+                    @foreach (var cityOption in Model.Cities)
+                    {
+                        <option value="@cityOption" selected="@(string.Equals(Model.City, cityOption, StringComparison.OrdinalIgnoreCase))">@cityOption</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn btn-gold px-4">Apply Filters</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.City))
+            {
+                <a class="btn btn-outline-gold-dark px-3" asp-action="Index">Reset</a>
+            }
+        </form>
+    </div>
+</div>
+
+@* ------------------------------ Outlets table ---------------------------- *@
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>Branch Network</h3>
+        <span class="badge badge-outline-gold">@Model.Outlets.Count outlet@(Model.Outlets.Count == 1 ? string.Empty : "s")</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.Outlets.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Outlet</th>
+                            <th scope="col">Location</th>
+                            <th scope="col">Manager</th>
+                            <th scope="col">Contact</th>
+                            <th scope="col">Linked Records</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var outlet in Model.Outlets)
+                        {
+                            var employeeCount = outlet.Employees.Count;
+                            var orderCount = outlet.ServiceOrders.Count;
+                            var equipmentCount = outlet.EquipmentInventories.Count;
+                            var hasLinks = employeeCount > 0 || orderCount > 0 || equipmentCount > 0;
+                            var deletePrompt = hasLinks
+                                ? $"Delete retail outlet {outlet.Name} ({outlet.OutletCode})? Linked records will block this deletion."
+                                : $"Delete retail outlet {outlet.Name} ({outlet.OutletCode})? This cannot be undone.";
+
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold" style="color: var(--obsidian);">@outlet.Name</div>
+                                    <span class="code-chip mt-1 d-inline-block">@outlet.OutletCode</span>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="font-size: 0.86rem;">@outlet.City</div>
+                                    <div style="color: var(--muted); font-size: 0.78rem;">@outlet.Address</div>
+                                </td>
+                                <td>@outlet.ManagerName</td>
+                                <td>
+                                    <div style="font-size: 0.86rem;">@outlet.ContactNumber</div>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <span class="badge @(employeeCount > 0 ? "badge-charcoal" : "badge-muted")">@employeeCount staff</span>
+                                        <span class="badge @(orderCount > 0 ? "badge-charcoal" : "badge-muted")">@orderCount orders</span>
+                                        <span class="badge @(equipmentCount > 0 ? "badge-charcoal" : "badge-muted")">@equipmentCount equipment</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="table-actions justify-content-end">
+                                        <a class="btn btn-xs-luxury btn-outline-gold-dark" asp-action="Edit" asp-route-id="@outlet.Id">Edit</a>
+                                        <form asp-action="Delete" asp-route-id="@outlet.Id" method="post"
+                                              onsubmit="return confirm('@deletePrompt');">
+                                            <button type="submit" class="btn btn-xs-luxury btn-outline-gold-dark" title="@(hasLinks ? "Linked records will prevent deletion" : "Delete outlet")">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-outlet"></use></svg>
+                </div>
+                <h4>No Retail Outlets Found</h4>
+                <p>No outlets match the current search and city filters. Clear the filters or add a new outlet.</p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a class="btn btn-gold px-4" asp-action="Create">Add Retail Outlet</a>
+                    <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Clear Filters</a>
+                </div>
+            </div>
+        }
+    </div>
+</div>

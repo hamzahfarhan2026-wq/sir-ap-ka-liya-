@@ -1,0 +1,31 @@
+@model EquipmentInventoryFormViewModel
+@{
+    ViewData["Title"] = "Edit Equipment Item";
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Operations &middot; Equipment Inventory</span>
+        <h2>Edit Equipment Item</h2>
+        <p>Update the item description, supplying vendor, storing outlet, price or stock quantity. Items at or below 5 units are flagged as low stock.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Inventory</a>
+    </div>
+</div>
+
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>@Model.ItemName</h3>
+        <span class="badge badge-outline-gold">@Model.Category</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+            <partial name="_EquipmentForm" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,201 @@
+@model CustomerFeedbackIndexViewModel
+@{
+    ViewData["Title"] = "Customer Feedback";
+
+    string StatusBadge(FeedbackStatus status) => status == FeedbackStatus.Open ? "badge-charcoal" : "badge-gold";
+
+    string CategoryBadge(FeedbackCategory category) => category switch
+    {
+        FeedbackCategory.Complaint => "badge-obsidian",
+        FeedbackCategory.Inquiry => "badge-charcoal",
+        FeedbackCategory.Feedback => "badge-gold",
+        _ => "badge-muted"
+    };
+
+    string Preview(string? text, int maxLength = 95)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "—";
+        }
+
+        var clean = text.Trim().Replace("\r", " ").Replace("\n", " ");
+        return clean.Length <= maxLength ? clean : clean.Substring(0, maxLength).TrimEnd() + "…";
+    }
+
+    var categories = new[] { nameof(FeedbackCategory.Inquiry), nameof(FeedbackCategory.Complaint), nameof(FeedbackCategory.Feedback) };
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Service Desk</span>
+        <h2>Customer Feedback</h2>
+        <p>Review queries, complaints and suggestions submitted from the public portal, reply to customers and resolve tickets.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Feedback" target="_blank" rel="noopener">Open Public Form</a>
+    </div>
+</div>
+
+@* --------------------------- Ticket summary KPIs ------------------------- *@
+<div class="kpi-grid mb-4">
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">All Feedback Tickets</span>
+            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-message"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.AllCount</div>
+        <div class="stat-note">Every ticket received through the portal</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Awaiting Reply</span>
+            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-orders"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.OpenCount</div>
+        <div class="stat-note">Open tickets still needing an administrator reply</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Resolved Tickets</span>
+            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-shield"></use></svg></span>
+        </div>
+        <div class="stat-value">@Model.ResolvedCount</div>
+        <div class="stat-note">Tickets answered and marked as resolved</div>
+    </div>
+</div>
+
+@* ----------------------- Status tabs, category & search ------------------ *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Filter Feedback Inbox</h3>
+        <span class="badge badge-outline-gold">@Model.Feedbacks.Count shown</span>
+    </div>
+    <div class="luxury-card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <div class="filter-pills" role="navigation" aria-label="Filter feedback by status">
+                <a class="filter-pill @(Model.Status is null ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-category="@Model.Category" asp-route-search="@Model.Search">
+                    All <span class="pill-count">@Model.AllCount</span>
+                </a>
+                <a class="filter-pill @(string.Equals(Model.Status, "Open", StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-status="Open" asp-route-category="@Model.Category" asp-route-search="@Model.Search">
+                    Open <span class="pill-count">@Model.OpenCount</span>
+                </a>
+                <a class="filter-pill @(string.Equals(Model.Status, "Resolved", StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-status="Resolved" asp-route-category="@Model.Category" asp-route-search="@Model.Search">
+                    Resolved <span class="pill-count">@Model.ResolvedCount</span>
+                </a>
+            </div>
+            <span class="badge @(string.IsNullOrWhiteSpace(Model.Status) ? "badge-muted" : "badge-charcoal")">
+                @(string.IsNullOrWhiteSpace(Model.Status) ? "Showing All Statuses" : $"Status: {Model.Status}")
+            </span>
+        </div>
+
+        <form asp-action="Index" method="get" class="search-bar" role="search">
+            @if (!string.IsNullOrWhiteSpace(Model.Status))
+            {
+                <input type="hidden" name="status" value="@Model.Status" />
+            }
+            <div class="search-grow">
+                <label class="form-label" for="feedbackSearch">Search Tickets</label>
+                <input id="feedbackSearch" name="search" value="@Model.Search" class="form-control"
+                       placeholder="Ticket no., customer, email, phone, account or message" autocomplete="off" />
+            </div>
+            <div>
+                <label class="form-label" for="feedbackCategory">Category</label>
+                <select id="feedbackCategory" name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    @foreach (var categoryOption in categories)
+                    {
+                        <option value="@categoryOption" selected="@(string.Equals(Model.Category, categoryOption, StringComparison.OrdinalIgnoreCase))">@categoryOption</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn btn-gold px-4">Apply Filters</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.Category) || !string.IsNullOrWhiteSpace(Model.Status))
+            {
+                <a class="btn btn-outline-gold-dark px-3" asp-action="Index">Reset</a>
+            }
+        </form>
+    </div>
+</div>
+
+@* ---------------------------- Feedback table ---------------------------- *@
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>Feedback Tickets</h3>
+        <span class="badge badge-outline-gold">@Model.Feedbacks.Count ticket@(Model.Feedbacks.Count == 1 ? string.Empty : "s")</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.Feedbacks.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Ticket</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Message</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ticket in Model.Feedbacks)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="code-chip">@ticket.TicketNumber</span>
+                                    <div style="color: var(--muted); font-size: 0.76rem; margin-top: 0.35rem;">
+                                        @ticket.SubmittedAt.ToString("dd MMM yyyy, hh:mm tt")
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="color: var(--obsidian);">@ticket.CustomerName</div>
+                                    <div style="color: var(--muted); font-size: 0.78rem;">@ticket.Email</div>
+                                    <div style="color: var(--muted); font-size: 0.78rem;">@ticket.Phone</div>
+                                    @if (!string.IsNullOrWhiteSpace(ticket.AccountNumber))
+                                    {
+                                        <div style="color: var(--muted); font-size: 0.76rem;">Account: @ticket.AccountNumber</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @CategoryBadge(ticket.Category)">@ticket.Category</span>
+                                </td>
+                                <td style="max-width: 340px;">
+                                    <span style="color: var(--slate); font-size: 0.86rem;" title="@ticket.Message">@Preview(ticket.Message)</span>
+                                </td>
+                                <td>
+                                    <span class="badge @StatusBadge(ticket.Status)">@ticket.Status</span>
+                                </td>
+                                <td>
+                                    <div class="table-actions justify-content-end">
+                                        <a class="btn btn-xs-luxury btn-gold" asp-action="Details" asp-route-id="@ticket.Id">
+                                            @(ticket.Status == FeedbackStatus.Open ? "View & Reply" : "View Ticket")
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-message"></use></svg>
+                </div>
+                <h4>No Feedback Tickets Found</h4>
+                <p>No tickets match the current status, category and search filters. Reset the filters to view every ticket.</p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a class="btn btn-gold px-4" asp-action="Index">Show All Tickets</a>
+                    <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Feedback">Open Public Form</a>
+                </div>
+            </div>
+        }
+    </div>
+</div>

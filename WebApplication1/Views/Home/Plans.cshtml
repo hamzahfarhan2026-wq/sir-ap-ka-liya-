@@ -1,0 +1,103 @@
+@model PlansCatalogViewModel
+@{
+    ViewData["Title"] = "Service Plans";
+
+    // Friendly display labels for the connection type enum.
+    string TypeLabel(ConnectionType type) => type switch
+    {
+        ConnectionType.DialUp => "Dial-Up",
+        ConnectionType.Broadband => "Broadband",
+        ConnectionType.Landline => "Landline",
+        _ => type.ToString()
+    };
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Public Catalog</span>
+        <h2>Service Plans</h2>
+        <p>Explore active Dial-Up, Broadband and Landline packages with transparent monthly rentals and security deposits.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-gold px-4" asp-controller="Home" asp-action="Track">Track Order &amp; Bill</a>
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Feedback">Customer Feedback</a>
+    </div>
+</div>
+
+@* ------------------------ Connection type filter tabs ----------------------- *@
+<div class="filter-toolbar">
+    <div class="filter-pills" role="navigation" aria-label="Filter plans by connection type">
+        <a class="filter-pill @(Model.SelectedType is null ? "active" : string.Empty)" asp-controller="Home" asp-action="Plans">
+            All <span class="pill-count">@Model.AllCount</span>
+        </a>
+        <a class="filter-pill @(Model.SelectedType == ConnectionType.DialUp ? "active" : string.Empty)"
+           asp-controller="Home" asp-action="Plans" asp-route-type="@nameof(ConnectionType.DialUp)">
+            Dial-Up <span class="pill-count">@Model.DialUpCount</span>
+        </a>
+        <a class="filter-pill @(Model.SelectedType == ConnectionType.Broadband ? "active" : string.Empty)"
+           asp-controller="Home" asp-action="Plans" asp-route-type="@nameof(ConnectionType.Broadband)">
+            Broadband <span class="pill-count">@Model.BroadbandCount</span>
+        </a>
+        <a class="filter-pill @(Model.SelectedType == ConnectionType.Landline ? "active" : string.Empty)"
+           asp-controller="Home" asp-action="Plans" asp-route-type="@nameof(ConnectionType.Landline)">
+            Landline <span class="pill-count">@Model.LandlineCount</span>
+        </a>
+    </div>
+    <span class="badge badge-charcoal">@Model.Plans.Count plan@(Model.Plans.Count == 1 ? string.Empty : "s") shown</span>
+</div>
+
+@if (Model.Plans.Any())
+{
+    <div class="plan-grid">
+        @foreach (var plan in Model.Plans)
+        {
+            <article class="plan-card">
+                <div class="plan-card-top">
+                    <div class="plan-card-head">
+                        <span class="plan-code">@plan.PlanCode</span>
+                        <span class="plan-type">@TypeLabel(plan.ConnectionType)</span>
+                    </div>
+                    <h3>@plan.PlanName</h3>
+                    @if (!string.IsNullOrWhiteSpace(plan.SpeedOrQuota))
+                    {
+                        <p class="plan-speed">@plan.SpeedOrQuota</p>
+                    }
+                </div>
+
+                <div class="plan-card-body">
+                    <div class="plan-price-row">
+                        <div>
+                            <span class="plan-price-label">Monthly Rental</span>
+                            <div class="plan-price">Rs. @plan.MonthlyRental.ToString("F2") <small>/ month</small></div>
+                        </div>
+                        <div>
+                            <span class="plan-price-label">Security Deposit</span>
+                            <div class="plan-price-deposit">Rs. @plan.SecurityDeposit.ToString("F2")</div>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(plan.Description))
+                    {
+                        <p class="plan-desc">@plan.Description</p>
+                    }
+
+                    <div class="plan-footnote">
+                        <span>Validity: <strong style="color: var(--slate);">@plan.ValidityDays day@(plan.ValidityDays == 1 ? string.Empty : "s")</strong></span>
+                        <a class="btn btn-gold btn-xs-luxury" asp-controller="Home" asp-action="Feedback">Inquire About Plan</a>
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+}
+else
+{
+    <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-layers"></use></svg>
+        </div>
+        <h4>No Plans Available in This Category</h4>
+        <p>There are currently no active service plans for this connection type. Please view all plans or contact our service desk for assistance.</p>
+        <a class="btn btn-gold px-4" asp-controller="Home" asp-action="Plans">Show All Plans</a>
+    </div>
+}

@@ -1,0 +1,31 @@
+@model CustomerFormViewModel
+@{
+    ViewData["Title"] = "Register Customer";
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Sales Desk &middot; Customers</span>
+        <h2>Register Customer</h2>
+        <p>Create a new customer profile. After saving you can book a service order for this customer; the account number is generated when their connection is activated.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Customers</a>
+    </div>
+</div>
+
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>New Customer Details</h3>
+        <span class="badge badge-outline-gold">Customer Profile</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Create" method="post">
+            <partial name="_CustomerForm" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,235 @@
+@model PaymentIndexViewModel
+@{
+    ViewData["Title"] = "Payments";
+
+    // Badge colour per payment method keeps the ledger easy to scan.
+    string MethodBadge(PaymentMethod method) => method switch
+    {
+        PaymentMethod.Cash => "badge-charcoal",
+        PaymentMethod.Card => "badge-gold",
+        PaymentMethod.BankTransfer => "badge-outline-gold",
+        _ => "badge-muted"
+    };
+
+    var hasFilters = !string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.Method);
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Accounts Department</span>
+        <h2>Payments Ledger</h2>
+        <p>Search and filter every customer payment received against Nexus bills, including cash receipts, card slips, bank transfers and the employee who received each payment.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-gold px-4" asp-action="Create">Record Payment</a>
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Bills" asp-action="Index">Bills &amp; Invoices</a>
+    </div>
+</div>
+
+@* ---------------------- KPI cards: collection totals -------------------- *@
+<div class="kpi-grid mb-4">
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Total Collected</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-card"></use></svg></span>
+        </div>
+        <div class="stat-value stat-value-money">Rs. @Model.TotalCollected.ToString("N2")</div>
+        <div class="stat-note">@Model.AllCount payment@(Model.AllCount == 1 ? string.Empty : "s") recorded</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Cash Received</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-receipt"></use></svg></span>
+        </div>
+        <div class="stat-value stat-value-money">Rs. @Model.CashTotal.ToString("N2")</div>
+        <div class="stat-note">@Model.CashCount cash payment@(Model.CashCount == 1 ? string.Empty : "s")</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Card Received</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-card"></use></svg></span>
+        </div>
+        <div class="stat-value stat-value-money">Rs. @Model.CardTotal.ToString("N2")</div>
+        <div class="stat-note">@Model.CardCount card payment@(Model.CardCount == 1 ? string.Empty : "s")</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Bank Transfer Received</span>
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-outlet"></use></svg></span>
+        </div>
+        <div class="stat-value stat-value-money">Rs. @Model.BankTransferTotal.ToString("N2")</div>
+        <div class="stat-note">@Model.BankTransferCount bank transfer@(Model.BankTransferCount == 1 ? string.Empty : "s")</div>
+    </div>
+</div>
+
+@* --------------------- Method tabs, search & filter card ---------------- *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Filter Payments</h3>
+        <span class="badge badge-outline-gold">@Model.Payments.Count shown</span>
+    </div>
+    <div class="luxury-card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <div class="filter-pills" role="navigation" aria-label="Filter payments by method">
+                <a class="filter-pill @(string.IsNullOrWhiteSpace(Model.Method) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-search="@Model.Search">
+                    All <span class="pill-count">@Model.AllCount</span>
+                </a>
+                <a class="filter-pill @(string.Equals(Model.Method, nameof(PaymentMethod.Cash), StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-method="@nameof(PaymentMethod.Cash)" asp-route-search="@Model.Search">
+                    Cash <span class="pill-count">@Model.CashCount</span>
+                </a>
+                <a class="filter-pill @(string.Equals(Model.Method, nameof(PaymentMethod.Card), StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-method="@nameof(PaymentMethod.Card)" asp-route-search="@Model.Search">
+                    Card <span class="pill-count">@Model.CardCount</span>
+                </a>
+                <a class="filter-pill @(string.Equals(Model.Method, nameof(PaymentMethod.BankTransfer), StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty)"
+                   asp-action="Index" asp-route-method="@nameof(PaymentMethod.BankTransfer)" asp-route-search="@Model.Search">
+                    Bank Transfer <span class="pill-count">@Model.BankTransferCount</span>
+                </a>
+            </div>
+            <span class="badge @(string.IsNullOrWhiteSpace(Model.Method) ? "badge-muted" : "badge-charcoal")">
+                @(string.IsNullOrWhiteSpace(Model.Method) ? "Showing All Methods" : $"Method: {(string.Equals(Model.Method, nameof(PaymentMethod.BankTransfer), StringComparison.OrdinalIgnoreCase) ? "Bank Transfer" : Model.Method)}")
+            </span>
+        </div>
+
+        <form asp-action="Index" method="get" class="search-bar" role="search">
+            @if (!string.IsNullOrWhiteSpace(Model.Method))
+            {
+                <input type="hidden" name="method" value="@Model.Method" />
+            }
+            <div class="search-grow">
+                <label class="form-label" for="paymentSearch">Search Payments</label>
+                <input id="paymentSearch" name="search" value="@Model.Search" class="form-control"
+                       placeholder="Bill number, customer name, account number, transaction reference or received by" autocomplete="off" />
+            </div>
+            <button type="submit" class="btn btn-gold px-4">Apply Search</button>
+            @if (hasFilters)
+            {
+                <a class="btn btn-outline-gold-dark px-3" asp-action="Index">Reset</a>
+            }
+        </form>
+    </div>
+</div>
+
+@* ----------------------------- Payments table --------------------------- *@
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>Payment Receipts</h3>
+        <span class="badge badge-outline-gold">@Model.Payments.Count payment@(Model.Payments.Count == 1 ? string.Empty : "s")</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.Payments.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Bill Number</th>
+                            <th scope="col">Customer Name</th>
+                            <th scope="col">Account Number</th>
+                            <th scope="col">Payment Date</th>
+                            <th scope="col">Amount Paid</th>
+                            <th scope="col">Payment Method</th>
+                            <th scope="col">Transaction Reference</th>
+                            <th scope="col">Received By</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var payment in Model.Payments)
+                        {
+                            var bill = payment.Bill;
+                            var customer = bill?.Customer;
+                            var employee = payment.ReceivedByEmployee;
+                            <tr>
+                                <td>
+                                    @if (bill is not null)
+                                    {
+                                        <a asp-controller="Bills" asp-action="Details" asp-route-id="@bill.Id" title="Open printable invoice" style="text-decoration: none;">
+                                            <span class="code-chip">@bill.BillNumber</span>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-muted">Bill unavailable</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="color: var(--obsidian); font-size: 0.86rem;">@(customer?.FullName ?? "—")</div>
+                                    @if (bill is not null)
+                                    {
+                                        <div style="color: var(--muted); font-size: 0.74rem;">@bill.BillingMonthDisplay &middot; Due @bill.DueDate.ToString("dd MMM yyyy")</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (string.IsNullOrWhiteSpace(customer?.AccountNumber))
+                                    {
+                                        <span class="badge badge-muted">Not activated</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="code-chip">@customer!.AccountNumber</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@payment.PaymentDate.ToString("dd MMM yyyy")</div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">@payment.PaymentDate.ToString("hh:mm tt") UTC</div>
+                                </td>
+                                <td>
+                                    <span class="fw-semibold" style="color: var(--obsidian); font-size: 0.9rem;">Rs. @payment.AmountPaid.ToString("N2")</span>
+                                </td>
+                                <td>
+                                    <span class="badge @MethodBadge(payment.PaymentMethod)">@payment.PaymentMethodDisplay</span>
+                                </td>
+                                <td>
+                                    @if (string.IsNullOrWhiteSpace(payment.TransactionReference))
+                                    {
+                                        <span class="badge badge-muted">No reference</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="code-chip">@payment.TransactionReference</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@(employee?.FullName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">@(string.IsNullOrWhiteSpace(employee?.EmployeeCode) ? string.Empty : employee!.EmployeeCode)</div>
+                                </td>
+                                <td>
+                                    <div class="table-actions justify-content-end">
+                                        @if (bill is not null)
+                                        {
+                                            <a class="btn btn-xs-luxury btn-outline-gold-dark" asp-controller="Bills" asp-action="Details" asp-route-id="@bill.Id">View Receipt</a>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-card"></use></svg>
+                </div>
+                <h4>No Payments Found</h4>
+                <p>
+                    @(hasFilters
+                        ? "No payment receipts match the current search and method filters. Clear the filters or try a broader search by bill number, customer name, account number, transaction reference or employee."
+                        : "No customer payments have been recorded yet. Open an unpaid bill or use the Record Payment button to capture the first payment.")
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a class="btn btn-gold px-4" asp-action="Create">Record Payment</a>
+                    @if (hasFilters)
+                    {
+                        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Clear Filters</a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

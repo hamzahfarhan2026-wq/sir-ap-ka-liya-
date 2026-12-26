@@ -1,0 +1,247 @@
+@model ServiceOrderIndexViewModel
+@{
+    ViewData["Title"] = "Service Orders";
+
+    // Booking is restricted to retail employees and administrators; technical
+    // staff and accounts officers have read-only access to this register.
+    var canBook = User.IsInRole("RetailEmployee") || User.IsInRole("Admin");
+    var canTechnical = User.IsInRole("TechnicalStaff") || User.IsInRole("Admin");
+
+    var orderStatusOptions = Enum.GetValues<OrderStatus>();
+    var feasibilityOptions = Enum.GetValues<FeasibilityStatus>();
+
+    string TypeLabel(ConnectionType? type) => type switch
+    {
+        ConnectionType.DialUp => "Dial-Up",
+        ConnectionType.Broadband => "Broadband",
+        ConnectionType.Landline => "Landline",
+        _ => "—"
+    };
+
+    string OrderLabel(OrderStatus status) => status switch
+    {
+        OrderStatus.FeasibilityChecked => "Feasibility Checked",
+        OrderStatus.TemporarilyDisconnected => "Temporarily Disconnected",
+        OrderStatus.PermanentlyDisconnected => "Permanently Disconnected",
+        _ => status.ToString()
+    };
+
+    string OrderBadge(OrderStatus status) => status switch
+    {
+        OrderStatus.Active => "badge-gold",
+        OrderStatus.Booked or OrderStatus.FeasibilityChecked => "badge-charcoal",
+        _ => "badge-muted"
+    };
+
+    string FeasibilityLabel(FeasibilityStatus status) => status switch
+    {
+        FeasibilityStatus.NotFeasible => "Not Feasible",
+        _ => status.ToString()
+    };
+
+    string FeasibilityBadge(FeasibilityStatus status) => status switch
+    {
+        FeasibilityStatus.Feasible => "badge-gold",
+        FeasibilityStatus.Pending => "badge-charcoal",
+        _ => "badge-muted"
+    };
+
+    var hasFilters = !string.IsNullOrWhiteSpace(Model.Search) ||
+                     Model.SelectedOrderStatus.HasValue ||
+                     Model.SelectedFeasibility.HasValue;
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Sales Desk</span>
+        <h2>Service Orders</h2>
+        <p>Follow every service application from booking through technical feasibility to activation, including live technical feasibility remarks.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (canBook)
+        {
+            <a class="btn btn-gold px-4" asp-action="Create">Book New Service Order</a>
+        }
+        @if (canTechnical)
+        {
+            <a class="btn btn-outline-gold-dark px-4" asp-controller="ConnectionDetails" asp-action="Index">Technical Workspace</a>
+        }
+    </div>
+</div>
+
+@if (Model.IsOutletScoped)
+{
+    <div class="remarks-box mb-4">
+        <strong>Outlet scope:</strong>
+        @if (!string.IsNullOrWhiteSpace(Model.ScopedOutletName))
+        {
+            <text>You are viewing orders booked at your assigned outlet, <strong>@Model.ScopedOutletName</strong>.</text>
+        }
+        else
+        {
+            <text>Your staff account is not currently posted to a retail outlet, so no outlet orders are shown.</text>
+        }
+    </div>
+}
+
+@* ---------------------- Search, status & feasibility filters ----------- *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Filter Service Orders</h3>
+        <span class="badge badge-outline-gold">@Model.Orders.Count shown</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Index" method="get" class="search-bar" role="search">
+            <div class="search-grow">
+                <label class="form-label" for="orderSearch">Search</label>
+                <input id="orderSearch" name="search" value="@Model.Search" class="form-control"
+                       placeholder="Order number, customer name/CNIC/phone/account, plan or outlet" autocomplete="off" />
+            </div>
+            <div>
+                <label class="form-label" for="orderStatusFilter">Order Status</label>
+                <select id="orderStatusFilter" name="orderStatus" class="form-select">
+                    <option value="">All Order Statuses</option>
+                    @foreach (var statusOption in orderStatusOptions)
+                    {
+                        <option value="@statusOption" selected="@(Model.SelectedOrderStatus == statusOption)">@OrderLabel(statusOption)</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="feasibilityFilter">Feasibility</label>
+                <select id="feasibilityFilter" name="feasibility" class="form-select">
+                    <option value="">All Feasibility Results</option>
+                    @foreach (var feasibilityOption in feasibilityOptions)
+                    {
+                        <option value="@feasibilityOption" selected="@(Model.SelectedFeasibility == feasibilityOption)">@FeasibilityLabel(feasibilityOption)</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn btn-gold px-4">Apply Filters</button>
+            @if (hasFilters)
+            {
+                <a class="btn btn-outline-gold-dark px-3" asp-action="Index">Reset</a>
+            }
+        </form>
+    </div>
+</div>
+
+@* ------------------------------ Orders table ---------------------------- *@
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>Service Order Register</h3>
+        <span class="badge badge-outline-gold">@Model.Orders.Count order@(Model.Orders.Count == 1 ? string.Empty : "s")</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.Orders.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Order</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Service Plan</th>
+                            <th scope="col">Outlet</th>
+                            <th scope="col">Feasibility &amp; Technical Remarks</th>
+                            <th scope="col">Order Status</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var order in Model.Orders)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="code-chip">@order.OrderNumber</span>
+                                    <div style="color: var(--muted); font-size: 0.74rem; margin-top: 0.3rem;">
+                                        @order.OrderDate.ToString("dd MMM yyyy, hh:mm tt")
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="color: var(--obsidian); font-size: 0.86rem;">@(order.Customer?.FullName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        @(order.Customer?.Phone ?? "—")
+                                        @if (!string.IsNullOrWhiteSpace(order.Customer?.AccountNumber))
+                                        {
+                                            <span> &middot; A/C @order.Customer!.AccountNumber</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="font-size: 0.86rem;">@(order.Plan?.PlanName ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.76rem;">
+                                        @(order.Plan?.PlanCode ?? "—") &middot; @TypeLabel(order.Plan?.ConnectionType)
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.84rem;">@(order.Outlet?.Name ?? "—")</div>
+                                    <div style="color: var(--muted); font-size: 0.74rem;">@(order.Outlet?.OutletCode ?? string.Empty)</div>
+                                </td>
+                                <td style="max-width: 260px;">
+                                    <span class="badge @FeasibilityBadge(order.FeasibilityStatus)">@FeasibilityLabel(order.FeasibilityStatus)</span>
+                                    @if (!string.IsNullOrWhiteSpace(order.FeasibilityRemarks))
+                                    {
+                                        <div class="remarks-box" style="margin-top: 0.4rem; padding: 0.45rem 0.6rem; font-size: 0.76rem; line-height: 1.5;">
+                                            <span class="detail-label" style="margin-bottom: 0.15rem;">Technical Remarks</span>
+                                            @order.FeasibilityRemarks
+                                        </div>
+                                    }
+                                    else if (order.FeasibilityStatus == FeasibilityStatus.Pending)
+                                    {
+                                        <div style="color: var(--muted); font-size: 0.76rem; margin-top: 0.3rem;">Awaiting technical review</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @OrderBadge(order.OrderStatus)">@OrderLabel(order.OrderStatus)</span>
+                                </td>
+                                <td>
+                                    <div class="table-actions justify-content-end">
+                                        <a class="btn btn-xs-luxury btn-outline-gold-dark" asp-action="Details" asp-route-id="@order.Id">View</a>
+                                        @if (canTechnical &&
+                                             order.FeasibilityStatus == FeasibilityStatus.Pending &&
+                                             order.OrderStatus == OrderStatus.Booked)
+                                        {
+                                            <a class="btn btn-xs-luxury btn-gold" asp-controller="ConnectionDetails" asp-action="ReviewFeasibility" asp-route-id="@order.Id">Review</a>
+                                        }
+                                        @if (canTechnical &&
+                                             order.FeasibilityStatus == FeasibilityStatus.Feasible &&
+                                             order.OrderStatus == OrderStatus.FeasibilityChecked &&
+                                             order.ConnectionDetail is null)
+                                        {
+                                            <a class="btn btn-xs-luxury btn-gold" asp-controller="ConnectionDetails" asp-action="Activate" asp-route-id="@order.Id">Activate</a>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-orders"></use></svg>
+                </div>
+                <h4>No Service Orders Found</h4>
+                <p>
+                    @(hasFilters
+                        ? "No service orders match the current search and status filters. Clear the filters or try a broader search."
+                        : "No service orders have been booked yet. Book a new service order to start the feasibility and activation workflow.")
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    @if (canBook)
+                    {
+                        <a class="btn btn-gold px-4" asp-action="Create">Book New Service Order</a>
+                    }
+                    @if (hasFilters)
+                    {
+                        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Clear Filters</a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

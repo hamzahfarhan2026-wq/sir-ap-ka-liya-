@@ -1,0 +1,235 @@
+@model PaymentCreateViewModel
+@{
+    ViewData["Title"] = "Record Payment";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var hasPayableBills = Model.PayableBills.Any();
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Accounts Department &middot; Payments</span>
+        <h2>Record Customer Payment</h2>
+        <p>Choose an unpaid or overdue bill, capture the payment method and reference, and settle the invoice in full. The bill is atomically marked as Paid and the printable invoice becomes a payment receipt.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Payments</a>
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Bills" asp-action="Index">Bills &amp; Invoices</a>
+    </div>
+</div>
+
+@if (!hasPayableBills)
+{
+    <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-card"></use></svg>
+        </div>
+        <h4>No Unpaid Bills to Settle</h4>
+        <p>
+            Every generated bill has already been paid in full, or no bills have been generated yet.
+            Generate a monthly bill for an active connection first, then return here to record the customer's payment.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <a class="btn btn-gold px-4" asp-controller="Bills" asp-action="Create">Generate Monthly Bill</a>
+            <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Payments</a>
+        </div>
+    </div>
+}
+else
+{
+    <form asp-action="Create" method="post" id="paymentCreateForm">
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        @* --------------------- 1. Select unpaid/overdue bill ---------------- *@
+        <div class="form-section mb-4">
+            <div class="form-section-title">1 &middot; Select Bill to Pay</div>
+
+            <div class="form-grid">
+                <div class="form-span-2">
+                    <label asp-for="BillId" class="form-label"></label>
+                    <select asp-for="BillId" class="form-select" id="billSelect">
+                        <option value="">— Select an unpaid or overdue bill —</option>
+                        @foreach (var bill in Model.PayableBills)
+                        {
+                            var effectiveStatus = bill.EffectivePaymentStatus;
+                            <option value="@bill.Id"
+                                    selected="@(Model.BillId == bill.Id)"
+                                    data-bill="@bill.BillNumber"
+                                    data-customer="@(bill.Customer?.FullName ?? "—")"
+                                    data-account="@(bill.Customer?.AccountNumber ?? "Not activated")"
+                                    data-month="@bill.BillingMonthDisplay"
+                                    data-due="@bill.DueDate.ToString("dd MMM yyyy")"
+                                    data-total="@bill.TotalPayable.ToString("0.00", inv)"
+                                    data-status="@bill.StatusStamp">
+                                @bill.BillNumber &middot; @(bill.Customer?.FullName ?? "Customer") (A/C @(bill.Customer?.AccountNumber ?? "Not activated")) &middot; @bill.BillingMonthDisplay &middot; Rs. @bill.TotalPayable.ToString("N2") &middot; Due @bill.DueDate.ToString("dd MMM yyyy") &middot; @bill.StatusStamp
+                            </option>
+                        }
+                    </select>
+                    <span asp-validation-for="BillId" class="field-validation-error"></span>
+                    <div class="form-hint">
+                        Only bills that are not yet <strong>Paid</strong> are listed (both Unpaid and Overdue). Already-paid bills are rejected by the system.
+                        The payment amount is always the bill's full <strong>Total Payable</strong>.
+                    </div>
+                </div>
+
+                <div class="form-span-2">
+                    <div class="remarks-box">
+                        <span class="detail-label">Selected Bill Summary</span>
+                        <div class="detail-grid" id="billPreview">
+                            <div class="detail-item">
+                                <span class="detail-label">Bill Number</span>
+                                <span class="detail-value" id="previewBillNumber">—</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Customer Name</span>
+                                <span class="detail-value" id="previewCustomer">—</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Account Number</span>
+                                <span class="detail-value" id="previewAccount">—</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Billing Month</span>
+                                <span class="detail-value" id="previewMonth">—</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Due Date</span>
+                                <span class="detail-value" id="previewDue">—</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Bill Status</span>
+                                <span class="detail-value" id="previewStatus">—</span>
+                            </div>
+                            <div class="detail-item" style="border-color: var(--gold); background: rgba(212, 175, 55, 0.10); grid-column: 1 / -1;">
+                                <span class="detail-label">Amount to Collect (Bill Total Payable)</span>
+                                <span class="detail-value" id="previewTotal" style="color: var(--gold-muted); font-size: 1.12rem;">—</span>
+                            </div>
+                        </div>
+                        <div class="form-hint" id="billPreviewHint">Select a bill to preview the customer, billing month, due date and amount payable.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* ---------------------- 2. Payment method & reference --------------- *@
+        <div class="form-section mb-4">
+            <div class="form-section-title">2 &middot; Payment Details</div>
+
+            <div class="form-grid">
+                <div>
+                    <label asp-for="PaymentMethod" class="form-label"></label>
+                    <select asp-for="PaymentMethod" class="form-select" id="paymentMethodSelect">
+                        @foreach (var methodOption in Enum.GetValues<PaymentMethod>())
+                        {
+                            <option value="@methodOption" selected="@(Model.PaymentMethod == methodOption)">
+                                @(methodOption == PaymentMethod.BankTransfer ? "Bank Transfer" : methodOption.ToString())
+                            </option>
+                        }
+                    </select>
+                    <span asp-validation-for="PaymentMethod" class="field-validation-error"></span>
+                    <div class="form-hint">Choose Cash, Card or Bank Transfer (BankTransfer is displayed as Bank Transfer).</div>
+                </div>
+
+                <div>
+                    <label asp-for="TransactionReference" class="form-label"></label>
+                    <input asp-for="TransactionReference" class="form-control" id="transactionReferenceInput"
+                           placeholder="Leave blank for Cash, or enter card / bank slip reference" autocomplete="off" maxlength="100" />
+                    <span asp-validation-for="TransactionReference" class="field-validation-error"></span>
+                    <div class="form-hint" id="referenceHint">
+                        Leave blank for <strong>Cash</strong> payments to auto-generate a unique reference in the format <strong>TXN-YYYY-XXXXXX</strong>.
+                        Card and Bank Transfer payments require the external card/bank transaction reference.
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-gold px-4">Record Payment</button>
+                <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Cancel</a>
+                <span class="form-hint mb-0 ms-sm-auto">
+                    Payment date is recorded as <strong>UTC now</strong>; the receiving employee is captured automatically from your signed-in accounts account.
+                </span>
+            </div>
+        </div>
+    </form>
+
+    @section Scripts {
+        <partial name="_ValidationScriptsPartial" />
+        <script>
+            // Live preview for the selected bill plus payment-method guidance
+            // for the transaction reference. Amount, date and employee are
+            // always determined on the server when the payment is saved.
+            (function () {
+                var billSelect = document.getElementById('billSelect');
+                var methodSelect = document.getElementById('paymentMethodSelect');
+                var referenceInput = document.getElementById('transactionReferenceInput');
+                var referenceHint = document.getElementById('referenceHint');
+
+                var previewBillNumber = document.getElementById('previewBillNumber');
+                var previewCustomer = document.getElementById('previewCustomer');
+                var previewAccount = document.getElementById('previewAccount');
+                var previewMonth = document.getElementById('previewMonth');
+                var previewDue = document.getElementById('previewDue');
+                var previewStatus = document.getElementById('previewStatus');
+                var previewTotal = document.getElementById('previewTotal');
+                var previewHint = document.getElementById('billPreviewHint');
+
+                if (!billSelect || !methodSelect || !referenceInput) {
+                    return;
+                }
+
+                function formatMoney(value) {
+                    return 'Rs. ' + Number(value).toLocaleString('en-US', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                }
+
+                function syncBillPreview() {
+                    var option = billSelect.options[billSelect.selectedIndex];
+                    var hasBill = option && option.value;
+
+                    if (!hasBill) {
+                        previewBillNumber.textContent = '—';
+                        previewCustomer.textContent = '—';
+                        previewAccount.textContent = '—';
+                        previewMonth.textContent = '—';
+                        previewDue.textContent = '—';
+                        previewStatus.textContent = '—';
+                        previewTotal.textContent = '—';
+                        previewHint.textContent = 'Select a bill to preview the customer, billing month, due date and amount payable.';
+                        return;
+                    }
+
+                    var total = parseFloat(option.getAttribute('data-total') || '0');
+                    previewBillNumber.textContent = option.getAttribute('data-bill') || '—';
+                    previewCustomer.textContent = option.getAttribute('data-customer') || '—';
+                    previewAccount.textContent = option.getAttribute('data-account') || '—';
+                    previewMonth.textContent = option.getAttribute('data-month') || '—';
+                    previewDue.textContent = option.getAttribute('data-due') || '—';
+                    previewStatus.textContent = option.getAttribute('data-status') || '—';
+                    previewTotal.textContent = formatMoney(total);
+                    previewHint.textContent = 'Recording the payment will settle the full bill total of ' + formatMoney(total) + ' and mark the invoice as Paid.';
+                }
+
+                function syncReferenceRule() {
+                    var method = methodSelect.value;
+                    var isCash = method === 'Cash';
+                    referenceInput.required = !isCash;
+
+                    if (referenceHint) {
+                        if (isCash) {
+                            referenceHint.innerHTML = 'Leave blank for <strong>Cash</strong> payments to auto-generate a unique reference in the format <strong>TXN-YYYY-XXXXXX</strong>. You may also enter a manual reference if preferred.';
+                        } else {
+                            referenceHint.innerHTML = 'A transaction reference is <strong>required</strong> for <strong>' + (method === 'BankTransfer' ? 'Bank Transfer' : method) + '</strong> payments (for example the bank slip, IBAN transfer number or card receipt reference).';
+                        }
+                    }
+                }
+
+                billSelect.addEventListener('change', syncBillPreview);
+                methodSelect.addEventListener('change', syncReferenceRule);
+
+                syncBillPreview();
+                syncReferenceRule();
+            })();
+        </script>
+    }
+}

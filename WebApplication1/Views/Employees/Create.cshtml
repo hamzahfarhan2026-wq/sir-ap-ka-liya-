@@ -1,0 +1,31 @@
+@model EmployeeFormViewModel
+@{
+    ViewData["Title"] = "Add Employee";
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Administration &middot; Employees</span>
+        <h2>Add Employee</h2>
+        <p>Create a new staff sign-in account, assign an application role and optionally post the employee to a retail outlet.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Employees</a>
+    </div>
+</div>
+
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>New Staff Account</h3>
+        <span class="badge badge-outline-gold">@Model.EmployeeCode</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Create" method="post">
+            <partial name="_EmployeeForm" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

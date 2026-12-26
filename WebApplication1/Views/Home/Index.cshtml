@@ -1,0 +1,348 @@
+﻿@model DashboardViewModel
+@{
+    var isAuthenticated = User.Identity?.IsAuthenticated ?? false;
+    ViewData["Title"] = isAuthenticated ? "Dashboard" : "Home";
+
+    var displayName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "Team";
+    var roleName = User.FindFirst("RoleDisplay")?.Value ?? string.Empty;
+
+    string FriendlyRole(string role) => role switch
+    {
+        "Admin" => "Administrator",
+        "RetailEmployee" => "Retail Employee",
+        "TechnicalStaff" => "Technical Staff",
+        "Accounts" => "Accounts Officer",
+        _ => "Team Member"
+    };
+    var roleDisplay = FriendlyRole(roleName);
+
+    var roleMessage = roleName switch
+    {
+        "Admin" => "Oversee outlets, service plans, employees, billing and inventory across the entire Nexus network.",
+        "RetailEmployee" => "Register customers, book service orders and follow every application from your assigned outlet.",
+        "TechnicalStaff" => "Review booked orders, record feasibility results and activate customer connections in the field.",
+        "Accounts" => "Generate and review bills, record customer payments and keep outstanding dues under control.",
+        _ => "Your Nexus workspace is ready."
+    };
+}
+
+@if (isAuthenticated)
+{
+    @* --------------------------- STAFF DASHBOARD --------------------------- *@
+    <section class="luxury-hero mb-4">
+        <span class="hero-eyebrow">@roleDisplay Workspace</span>
+        <h2 class="hero-title">Welcome back, <span class="gold">@displayName</span>.</h2>
+        <div class="hero-divider"></div>
+        <p class="hero-text">@roleMessage</p>
+        <div class="d-flex flex-wrap gap-2">
+            @if (roleName == "Admin")
+            {
+                <a class="btn btn-gold px-4" asp-controller="RetailOutlets" asp-action="Index">Manage Outlets</a>
+                <a class="btn btn-outline-gold px-4" asp-controller="ServiceOrders" asp-action="Index">Review Orders</a>
+                <a class="btn btn-outline-gold px-4" asp-controller="Bills" asp-action="Index">View Bills</a>
+            }
+            else if (roleName == "RetailEmployee")
+            {
+                <a class="btn btn-gold px-4" asp-controller="ServiceOrders" asp-action="Index">Service Orders</a>
+                <a class="btn btn-outline-gold px-4" asp-controller="Customers" asp-action="Index">Customers</a>
+                <a class="btn btn-outline-gold px-4" asp-controller="ServicePlans" asp-action="Index">Service Plans</a>
+            }
+            else if (roleName == "TechnicalStaff")
+            {
+                <a class="btn btn-gold px-4" asp-controller="ServiceOrders" asp-action="Index">Feasibility Queue</a>
+                <a class="btn btn-outline-gold px-4" asp-controller="ConnectionDetails" asp-action="Index">Connections</a>
+                <a class="btn btn-outline-gold px-4" asp-controller="EquipmentInventories" asp-action="Index">Equipment</a>
+            }
+            else if (roleName == "Accounts")
+            {
+                <a class="btn btn-gold px-4" asp-controller="Bills" asp-action="Index">Bills</a>
+                <a class="btn btn-outline-gold px-4" asp-controller="Payments" asp-action="Index">Payments</a>
+                <a class="btn btn-outline-gold px-4" asp-controller="Customers" asp-action="Index">Customers</a>
+            }
+            else
+            {
+                <a class="btn btn-gold px-4" asp-controller="Home" asp-action="Index">Dashboard</a>
+            }
+        </div>
+    </section>
+
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+        <div>
+            <span class="section-eyebrow">Live Overview</span>
+            <h3 class="section-title mb-0">Network at a Glance</h3>
+        </div>
+        <span class="badge badge-outline-gold">Live Database Counts</span>
+    </div>
+
+    <div class="kpi-grid mb-4">
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Retail Outlets</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-outlet"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.OutletsCount</div>
+            <div class="stat-note">Karachi &middot; Lahore &middot; Islamabad</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Active Service Plans</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-layers"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.ActivePlansCount</div>
+            <div class="stat-note">Dial-Up, Broadband &amp; Landline</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Registered Customers</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.CustomersCount</div>
+            <div class="stat-note">Accounts in the Nexus network</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Service Orders</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.OrdersCount</div>
+            <div class="stat-note">Booked &amp; feasibility-tracked requests</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Activated Connections</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-link"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.ConnectionsCount</div>
+            <div class="stat-note">Live connection records</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Equipment Units</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-box"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.EquipmentUnitsInStock</div>
+            <div class="stat-note">@Model.EquipmentCount inventory lines in stock</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Bills Issued</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-receipt"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.BillsCount</div>
+            <div class="stat-note">Monthly invoices generated</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Customer Feedback</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-message"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.FeedbackCount</div>
+            <div class="stat-note">Tickets received from customers</div>
+        </div>
+    </div>
+
+    @if (roleName == "Admin" || roleName == "Accounts")
+    {
+        @* --------------- Live billing & payment KPIs for Accounts --------- *@
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+            <div>
+                <span class="section-eyebrow">Accounts Department</span>
+                <h3 class="section-title mb-0">Billing &amp; Collections</h3>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-gold btn-sm px-3" asp-controller="Bills" asp-action="Index">Open Bills</a>
+                <a class="btn btn-outline-gold-dark btn-sm px-3" asp-controller="Payments" asp-action="Index">Payments Ledger</a>
+            </div>
+        </div>
+
+        <div class="kpi-grid mb-4">
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span class="stat-label">Total Billed</span>
+                    <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-receipt"></use></svg></span>
+                </div>
+                <div class="stat-value stat-value-money">Rs. @Model.TotalBilled.ToString("N2")</div>
+                <div class="stat-note">@Model.BillsCount bill@(Model.BillsCount == 1 ? string.Empty : "s") generated</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span class="stat-label">Total Collected</span>
+                    <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-card"></use></svg></span>
+                </div>
+                <div class="stat-value stat-value-money">Rs. @Model.TotalCollected.ToString("N2")</div>
+                <div class="stat-note">@Model.PaymentsCount payment@(Model.PaymentsCount == 1 ? string.Empty : "s") received</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span class="stat-label">Unpaid-Overdue Balance</span>
+                    <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-shield"></use></svg></span>
+                </div>
+                <div class="stat-value stat-value-money">Rs. @Model.OutstandingBalance.ToString("N2")</div>
+                <div class="stat-note">@(Model.UnpaidBillsCount + Model.OverdueBillsCount) outstanding bill@((Model.UnpaidBillsCount + Model.OverdueBillsCount) == 1 ? string.Empty : "s")</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span class="stat-label">Bills by Status</span>
+                    <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg></span>
+                </div>
+                <div class="stat-value">@Model.PaidBillsCount <span style="color: var(--gold); font-size: 1.2rem;">Paid</span></div>
+                <div class="stat-note">@Model.UnpaidBillsCount unpaid &middot; @Model.OverdueBillsCount overdue</div>
+            </div>
+        </div>
+    }
+
+    <section class="luxury-card">
+        <div class="luxury-card-header">
+            <h3>Quick Actions</h3>
+            <span class="badge badge-outline-gold">@roleDisplay</span>
+        </div>
+        <div class="luxury-card-body">
+            <div class="quick-link-grid">
+                @if (roleName == "Admin")
+                {
+                    <a class="quick-action" asp-controller="RetailOutlets" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-outlet"></use></svg></span><span>Retail Outlets</span></a>
+                    <a class="quick-action" asp-controller="ServicePlans" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-layers"></use></svg></span><span>Service Plans</span></a>
+                    <a class="quick-action" asp-controller="Employees" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-users"></use></svg></span><span>Employees</span></a>
+                    <a class="quick-action" asp-controller="Customers" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg></span><span>Customers</span></a>
+                    <a class="quick-action" asp-controller="ServiceOrders" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg></span><span>Service Orders</span></a>
+                    <a class="quick-action" asp-controller="Bills" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-receipt"></use></svg></span><span>Bills</span></a>
+                    <a class="quick-action" asp-controller="Payments" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-card"></use></svg></span><span>Payments</span></a>
+                    <a class="quick-action" asp-controller="Vendors" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-truck"></use></svg></span><span>Vendors</span></a>
+                    <a class="quick-action" asp-controller="EquipmentInventories" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-box"></use></svg></span><span>Equipment Inventory</span></a>
+                    <a class="quick-action" asp-controller="CustomerFeedbacks" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-message"></use></svg></span><span>Customer Feedback</span></a>
+                }
+                else if (roleName == "RetailEmployee")
+                {
+                    <a class="quick-action" asp-controller="Customers" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg></span><span>Customers</span></a>
+                    <a class="quick-action" asp-controller="ServiceOrders" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg></span><span>Service Orders</span></a>
+                    <a class="quick-action" asp-controller="ServicePlans" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-layers"></use></svg></span><span>Service Plans</span></a>
+                    <a class="quick-action" asp-controller="EquipmentInventories" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-box"></use></svg></span><span>Equipment Inventory</span></a>
+                    <a class="quick-action" asp-controller="CustomerFeedbacks" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-message"></use></svg></span><span>Customer Feedback</span></a>
+                }
+                else if (roleName == "TechnicalStaff")
+                {
+                    <a class="quick-action" asp-controller="ServiceOrders" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg></span><span>Feasibility Queue</span></a>
+                    <a class="quick-action" asp-controller="ConnectionDetails" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-link"></use></svg></span><span>Connections</span></a>
+                    <a class="quick-action" asp-controller="EquipmentInventories" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-box"></use></svg></span><span>Equipment Inventory</span></a>
+                    <a class="quick-action" asp-controller="Customers" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg></span><span>Customers</span></a>
+                }
+                else if (roleName == "Accounts")
+                {
+                    <a class="quick-action" asp-controller="Bills" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-receipt"></use></svg></span><span>Bills</span></a>
+                    <a class="quick-action" asp-controller="Payments" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-card"></use></svg></span><span>Payments</span></a>
+                    <a class="quick-action" asp-controller="Customers" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg></span><span>Customers</span></a>
+                    <a class="quick-action" asp-controller="ServiceOrders" asp-action="Index"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg></span><span>Service Orders</span></a>
+                }
+            </div>
+        </div>
+    </section>
+}
+else
+{
+    @* ------------------------- PUBLIC LANDING PAGE ------------------------- *@
+    <section class="luxury-hero mb-4">
+        <span class="hero-eyebrow">Golden Standard of Service</span>
+        <h2 class="hero-title">Luxury Connectivity.<br /><span class="gold">Precision Service.</span></h2>
+        <div class="hero-divider"></div>
+        <p class="hero-text">
+            Nexus Service Marketing delivers dial-up, broadband and landline experiences through a
+            distinguished network of retail outlets &mdash; powered by disciplined service orders,
+            verified feasibility checks and dependable customer care.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-gold px-4" asp-controller="Account" asp-action="Login">Staff Sign In</a>
+            <a class="btn btn-outline-gold px-4" href="#why-nexus">Discover Nexus</a>
+        </div>
+    </section>
+
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+        <div>
+            <span class="section-eyebrow">Our Footprint</span>
+            <h3 class="section-title mb-0">Built on Trust &amp; Reach</h3>
+        </div>
+        <span class="badge badge-outline-gold">Nexus Network</span>
+    </div>
+
+    <div class="kpi-grid mb-4">
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Retail Outlets</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-outlet"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.OutletsCount</div>
+            <div class="stat-note">Serving Karachi, Lahore &amp; Islamabad</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Service Plans</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-layers"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.ActivePlansCount</div>
+            <div class="stat-note">Dial-Up, Broadband &amp; Landline packages</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Equipment in Stock</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-box"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.EquipmentUnitsInStock</div>
+            <div class="stat-note">Routers, modems, fiber cables &amp; landline sets</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Trusted Vendors</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-truck"></use></svg></span>
+            </div>
+            <div class="stat-value">@Model.VendorsCount</div>
+            <div class="stat-note">Certified supply partners</div>
+        </div>
+    </div>
+
+    <section id="why-nexus" class="mb-4">
+        <div class="mb-3">
+            <span class="section-eyebrow">The Nexus Difference</span>
+            <h3 class="section-title mb-0">Why Choose Nexus</h3>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="feature-tile">
+                    <div class="feature-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-layers"></use></svg></div>
+                    <h5>Curated Service Plans</h5>
+                    <p>From classic dial-up to premium broadband and unlimited landline packages, every plan is priced with clarity and backed by a transparent security deposit.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="feature-tile">
+                    <div class="feature-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-outlet"></use></svg></div>
+                    <h5>Nationwide Outlet Network</h5>
+                    <p>Our showrooms in Karachi, Lahore and Islamabad bring personal service closer to home, supported by regionally stocked equipment inventory.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="feature-tile">
+                    <div class="feature-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-shield"></use></svg></div>
+                    <h5>Disciplined Service Delivery</h5>
+                    <p>Every order passes through feasibility verification, professional installation and activation tracking, with billing and payments managed in one place.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="luxury-card">
+        <div class="luxury-card-header">
+            <h3>Staff &amp; Customer Access</h3>
+            <span class="badge badge-outline-gold">Secure Portal</span>
+        </div>
+        <div class="luxury-card-body">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div>
+                    <h4 class="mb-1" style="color: var(--obsidian);">Already part of the Nexus team?</h4>
+                    <p class="mb-0" style="color: var(--muted); font-size: 0.9rem;">
+                        Sign in with your role-based employee account to manage outlets, orders, field operations and billing.
+                    </p>
+                </div>
+                <a class="btn btn-gold px-4" asp-controller="Account" asp-action="Login">Go to Staff Sign In</a>
+            </div>
+        </div>
+    </section>
+}

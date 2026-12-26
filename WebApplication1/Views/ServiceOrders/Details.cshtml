@@ -1,0 +1,420 @@
+@model ServiceOrderDetailsViewModel
+@{
+    var order = Model.Order;
+    var connection = order.ConnectionDetail;
+    var monthlyRental = order.Plan?.MonthlyRental ?? 0m;
+    var securityDeposit = order.Plan?.SecurityDeposit ?? 0m;
+    var totalInitialPayable = monthlyRental + securityDeposit;
+
+    ViewData["Title"] = $"Service Order {order.OrderNumber}";
+
+    // Technical actions are limited to technical staff and admins; retail
+    // employees and accounts officers see a read-only order record. Customer
+    // profiles are readable by every role that can open this page.
+    var canTechnical = User.IsInRole("TechnicalStaff") || User.IsInRole("Admin");
+    var canReviewFeasibility = canTechnical &&
+                               order.FeasibilityStatus == FeasibilityStatus.Pending &&
+                               order.OrderStatus == OrderStatus.Booked;
+    var canActivate = canTechnical &&
+                      order.FeasibilityStatus == FeasibilityStatus.Feasible &&
+                      order.OrderStatus == OrderStatus.FeasibilityChecked &&
+                      connection is null;
+
+    string TypeLabel(ConnectionType? type) => type switch
+    {
+        ConnectionType.DialUp => "Dial-Up",
+        ConnectionType.Broadband => "Broadband",
+        ConnectionType.Landline => "Landline",
+        _ => "—"
+    };
+
+    string OrderLabel(OrderStatus status) => status switch
+    {
+        OrderStatus.FeasibilityChecked => "Feasibility Checked",
+        OrderStatus.TemporarilyDisconnected => "Temporarily Disconnected",
+        OrderStatus.PermanentlyDisconnected => "Permanently Disconnected",
+        _ => status.ToString()
+    };
+
+    string OrderBadge(OrderStatus status) => status switch
+    {
+        OrderStatus.Active => "badge-gold",
+        OrderStatus.Booked or OrderStatus.FeasibilityChecked => "badge-charcoal",
+        _ => "badge-muted"
+    };
+
+    string FeasibilityLabel(FeasibilityStatus status) => status switch
+    {
+        FeasibilityStatus.NotFeasible => "Not Feasible",
+        _ => status.ToString()
+    };
+
+    string FeasibilityBadge(FeasibilityStatus status) => status switch
+    {
+        FeasibilityStatus.Feasible => "badge-gold",
+        FeasibilityStatus.Pending => "badge-charcoal",
+        _ => "badge-muted"
+    };
+
+    string ConnectionBadge(ConnectionStatus status) => status switch
+    {
+        ConnectionStatus.Active => "badge-gold",
+        ConnectionStatus.Suspended => "badge-charcoal",
+        _ => "badge-muted"
+    };
+
+    string PaymentBadge(PaymentStatus status) => status switch
+    {
+        PaymentStatus.Paid => "badge-gold",
+        PaymentStatus.Overdue => "badge-obsidian",
+        _ => "badge-charcoal"
+    };
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Sales Desk &middot; Service Order</span>
+        <h2>Order @order.OrderNumber</h2>
+        <p>Complete service order record: customer, selected plan, booking outlet, technical feasibility remarks and connection activation details.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Service Orders</a>
+        @if (order.Customer is not null)
+        {
+            <a class="btn btn-outline-gold-dark px-4" asp-controller="Customers" asp-action="Details" asp-route-id="@order.Customer.Id">View Customer</a>
+        }
+        @if (canReviewFeasibility)
+        {
+            <a class="btn btn-gold px-4" asp-controller="ConnectionDetails" asp-action="ReviewFeasibility" asp-route-id="@order.Id">Review Feasibility</a>
+        }
+        else if (canActivate)
+        {
+            <a class="btn btn-gold px-4" asp-controller="ConnectionDetails" asp-action="Activate" asp-route-id="@order.Id">Activate Connection</a>
+        }
+    </div>
+</div>
+
+@* ---------------------- Booking confirmation summary -------------------- *@
+@if (Model.JustBooked)
+{
+    <div class="ticket-confirm mb-4">
+        <div>
+            <span class="ticket-eyebrow">Booking Confirmed</span>
+            <div class="ticket-number">@order.OrderNumber</div>
+            <p class="mt-2">
+                Service order booked for <strong style="color: #fff;">@(order.Customer?.FullName ?? "the customer")</strong>
+                on <strong style="color: #fff;">@(order.Plan?.PlanName ?? "the selected plan")</strong>.
+                It now awaits a technical feasibility check.
+            </p>
+        </div>
+        <div class="text-lg-end">
+            <span class="ticket-eyebrow">Initial Charges Summary</span>
+            <div style="color: #fff; font-size: 0.9rem; font-weight: 600; margin-top: 0.2rem;">
+                Monthly rental: <span style="color: var(--gold);">Rs. @monthlyRental.ToString("N2")</span>
+            </div>
+            <div style="color: #fff; font-size: 0.9rem; font-weight: 600; margin-top: 0.15rem;">
+                Security deposit: <span style="color: var(--gold);">Rs. @securityDeposit.ToString("N2")</span>
+            </div>
+            <div style="color: #fff; font-size: 0.9rem; font-weight: 600; margin-top: 0.15rem;">
+                Total initial payable: <span style="color: var(--gold); font-family: Consolas, 'Courier New', monospace; font-size: 1.02rem;">Rs. @totalInitialPayable.ToString("N2")</span>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="row g-4">
+    @* ------------------------------- Main column ------------------------ *@
+    <div class="col-lg-8">
+        @* ---------------------- Order & feasibility ---------------------- *@
+        <div class="luxury-card mb-4">
+            <div class="luxury-card-header">
+                <h3>Service Order Overview</h3>
+                <span class="badge @OrderBadge(order.OrderStatus)">@OrderLabel(order.OrderStatus)</span>
+            </div>
+            <div class="luxury-card-body">
+                <div class="detail-grid mb-3">
+                    <div class="detail-item">
+                        <span class="detail-label">Order Number</span>
+                        <span class="detail-value"><span class="code-chip">@order.OrderNumber</span></span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Order Date</span>
+                        <span class="detail-value">@order.OrderDate.ToString("dd MMM yyyy, hh:mm tt")</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Booking Outlet</span>
+                        <span class="detail-value">
+                            @(order.Outlet?.Name ?? "—")
+                            @if (order.Outlet is not null)
+                            {
+                                <span style="color: var(--muted); font-weight: 500;">(@order.Outlet.OutletCode &middot; @order.Outlet.City)</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Booked By</span>
+                        <span class="detail-value">
+                            @(order.CreatedByEmployee?.FullName ?? "—")
+                            @if (!string.IsNullOrWhiteSpace(order.CreatedByEmployee?.EmployeeCode))
+                            {
+                                <span style="color: var(--muted); font-weight: 500;">(@order.CreatedByEmployee!.EmployeeCode)</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Service Plan</span>
+                        <span class="detail-value">
+                            @(order.Plan?.PlanName ?? "—")
+                            <span style="color: var(--muted); font-weight: 500;">(@(order.Plan?.PlanCode ?? "—"))</span>
+                        </span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Connection Type</span>
+                        <span class="detail-value">@TypeLabel(order.Plan?.ConnectionType)</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Feasibility Status</span>
+                        <span class="detail-value"><span class="badge @FeasibilityBadge(order.FeasibilityStatus)">@FeasibilityLabel(order.FeasibilityStatus)</span></span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Order Status</span>
+                        <span class="detail-value"><span class="badge @OrderBadge(order.OrderStatus)">@OrderLabel(order.OrderStatus)</span></span>
+                    </div>
+                </div>
+
+                <span class="detail-label">Technical Feasibility Remarks</span>
+                @if (!string.IsNullOrWhiteSpace(order.FeasibilityRemarks))
+                {
+                    <div class="remarks-box">@order.FeasibilityRemarks</div>
+                }
+                else if (order.FeasibilityStatus == FeasibilityStatus.Pending)
+                {
+                    <div class="remarks-box">
+                        This order has not been reviewed by the technical team yet. Feasibility remarks will appear here once the check is completed.
+                    </div>
+                }
+                else
+                {
+                    <div class="remarks-box">No technical feasibility remarks were recorded for this order.</div>
+                }
+            </div>
+        </div>
+
+        @* ------------------------ Connection details --------------------- *@
+        <div class="luxury-card mb-4">
+            <div class="luxury-card-header">
+                <h3>Connection Details</h3>
+                @if (connection is not null)
+                {
+                    <span class="badge @ConnectionBadge(connection.Status)">@connection.Status</span>
+                }
+                else
+                {
+                    <span class="badge badge-muted">Not Activated</span>
+                }
+            </div>
+            <div class="luxury-card-body">
+                @if (connection is not null)
+                {
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <span class="detail-label">Connection Status</span>
+                            <span class="detail-value"><span class="badge @ConnectionBadge(connection.Status)">@connection.Status</span></span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Activation Date</span>
+                            <span class="detail-value">@connection.ActivationDate.ToString("dd MMM yyyy, HH:mm") UTC</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">IP Address / Line Number</span>
+                            <span class="detail-value">@connection.IPAddressOrLineNumber</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Router Serial Number</span>
+                            <span class="detail-value">@(string.IsNullOrWhiteSpace(connection.RouterSerialNumber) ? "Not recorded" : connection.RouterSerialNumber)</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Assigned Technician</span>
+                            <span class="detail-value">
+                                @(connection.AssignedTechnician?.FullName ?? "—")
+                                @if (!string.IsNullOrWhiteSpace(connection.AssignedTechnician?.EmployeeCode))
+                                {
+                                    <span style="color: var(--muted); font-weight: 500;">(@connection.AssignedTechnician!.EmployeeCode)</span>
+                                }
+                            </span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Customer Account Number</span>
+                            <span class="detail-value">
+                                @if (string.IsNullOrWhiteSpace(order.Customer?.AccountNumber))
+                                {
+                                    <span class="badge badge-muted">Not generated</span>
+                                }
+                                else
+                                {
+                                    <span class="code-chip">@order.Customer!.AccountNumber</span>
+                                }
+                            </span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="remarks-box">
+                        No connection has been activated for this order yet. Once the order passes the technical feasibility check,
+                        technical staff can activate the connection by issuing an in-stock equipment item and recording the IP address/line number.
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* ------------------------------- Bills --------------------------- *@
+        <div class="luxury-card">
+            <div class="luxury-card-header">
+                <h3>Bills Issued for This Order</h3>
+                <span class="badge badge-outline-gold">@order.Bills.Count bill@(order.Bills.Count == 1 ? string.Empty : "s")</span>
+            </div>
+            <div class="luxury-card-body">
+                @if (order.Bills.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Bill Number</th>
+                                    <th scope="col">Billing Month</th>
+                                    <th scope="col">Total Payable</th>
+                                    <th scope="col">Due Date</th>
+                                    <th scope="col">Payment Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var bill in order.Bills.OrderByDescending(b => b.DueDate).ThenByDescending(b => b.Id))
+                                {
+                                    <tr>
+                                        <td><span class="code-chip">@bill.BillNumber</span></td>
+                                        <td>@bill.BillingMonth</td>
+                                        <td>Rs. @bill.TotalPayable.ToString("N2")</td>
+                                        <td>@bill.DueDate.ToString("dd MMM yyyy")</td>
+                                        <td><span class="badge @PaymentBadge(bill.PaymentStatus)">@bill.PaymentStatus</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="remarks-box">No bills have been issued for this order yet. Monthly invoices will appear here once billing begins.</div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* ------------------------------ Side column ------------------------- *@
+    <div class="col-lg-4">
+        @* --------------------------- Plan & charges ---------------------- *@
+        <div class="luxury-card mb-4">
+            <div class="luxury-card-header">
+                <h3>Plan &amp; Initial Charges</h3>
+                <span class="badge badge-outline-gold">@(order.Plan?.PlanCode ?? "Plan")</span>
+            </div>
+            <div class="luxury-card-body d-flex flex-column gap-3">
+                <div class="detail-item">
+                    <span class="detail-label">Selected Plan</span>
+                    <span class="detail-value">@(order.Plan?.PlanName ?? "—")</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Connection Type &amp; Validity</span>
+                    <span class="detail-value">@TypeLabel(order.Plan?.ConnectionType) &middot; @(order.Plan?.ValidityDays ?? 0) day@((order.Plan?.ValidityDays ?? 0) == 1 ? string.Empty : "s")</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Monthly Rental</span>
+                    <span class="detail-value" style="color: var(--obsidian); font-size: 1.02rem;">Rs. @monthlyRental.ToString("N2")</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Security Deposit</span>
+                    <span class="detail-value" style="color: var(--obsidian); font-size: 1.02rem;">Rs. @securityDeposit.ToString("N2")</span>
+                </div>
+                <div class="detail-item" style="border-color: var(--gold); background: rgba(212, 175, 55, 0.10);">
+                    <span class="detail-label">Total Initial Payable</span>
+                    <span class="detail-value" style="color: var(--gold-muted); font-size: 1.16rem;">Rs. @totalInitialPayable.ToString("N2")</span>
+                </div>
+            </div>
+        </div>
+
+        @* ------------------------------- Customer ------------------------ *@
+        <div class="luxury-card mb-4">
+            <div class="luxury-card-header">
+                <h3>Customer</h3>
+                <span class="badge badge-outline-gold">Profile</span>
+            </div>
+            <div class="luxury-card-body d-flex flex-column gap-3">
+                <div class="detail-item">
+                    <span class="detail-label">Full Name</span>
+                    <span class="detail-value">@(order.Customer?.FullName ?? "—")</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">CNIC / ID Number</span>
+                    <span class="detail-value">@(order.Customer?.CNIC_Or_ID ?? "—")</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Phone Number</span>
+                    <span class="detail-value">@(order.Customer?.Phone ?? "—")</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Installation Address</span>
+                    <span class="detail-value">@(order.Customer?.InstallationAddress ?? "—"), @(order.Customer?.City ?? "—")</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Account Number</span>
+                    <span class="detail-value">
+                        @if (string.IsNullOrWhiteSpace(order.Customer?.AccountNumber))
+                        {
+                            <span class="badge badge-muted">Generated on activation</span>
+                        }
+                        else
+                        {
+                            <span class="code-chip">@order.Customer!.AccountNumber</span>
+                        }
+                    </span>
+                </div>
+                @if (order.Customer is not null)
+                {
+                    <a class="btn btn-outline-gold-dark px-4" asp-controller="Customers" asp-action="Details" asp-route-id="@order.Customer.Id">
+                        View Full Customer Profile
+                    </a>
+                }
+            </div>
+        </div>
+
+        @* ---------------------- Technical workflow guide ---------------- *@
+        @if (canTechnical)
+        {
+            <div class="luxury-card">
+                <div class="luxury-card-header">
+                    <h3>Technical Workflow</h3>
+                    <span class="badge badge-outline-gold">Field Operations</span>
+                </div>
+                <div class="luxury-card-body">
+                    <ul class="mb-3 ps-3" style="color: var(--muted); font-size: 0.85rem; line-height: 1.8;">
+                        <li>Booked orders wait for a technical <strong>feasibility review</strong> with mandatory remarks.</li>
+                        <li>Feasible orders become <strong>Feasibility Checked</strong> and are ready for installation.</li>
+                        <li>Activation issues one in-stock equipment item, generates the customer's 10-digit account number and marks the order <strong>Active</strong>.</li>
+                    </ul>
+                    @if (canReviewFeasibility)
+                    {
+                        <a class="btn btn-gold w-100 px-4" asp-controller="ConnectionDetails" asp-action="ReviewFeasibility" asp-route-id="@order.Id">Review Feasibility</a>
+                    }
+                    else if (canActivate)
+                    {
+                        <a class="btn btn-gold w-100 px-4" asp-controller="ConnectionDetails" asp-action="Activate" asp-route-id="@order.Id">Activate Connection</a>
+                    }
+                    <a class="btn btn-outline-gold-dark w-100 px-4 @(canReviewFeasibility || canActivate ? "mt-2" : string.Empty)" asp-controller="ConnectionDetails" asp-action="Index">
+                        Open Technical Workspace
+                    </a>
+                </div>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,433 @@
+﻿@using System.Security.Claims
+@{
+    var isAuthenticated = User.Identity?.IsAuthenticated ?? false;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+
+    // Profile information comes from the custom claims added at sign-in.
+    var displayName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "Guest";
+    var employeeCode = User.FindFirst("EmployeeCode")?.Value ?? string.Empty;
+    var roleName = User.FindFirst("RoleDisplay")?.Value
+        ?? User.FindFirst(ClaimTypes.Role)?.Value
+        ?? (User.IsInRole("Admin") ? "Admin"
+            : User.IsInRole("RetailEmployee") ? "RetailEmployee"
+            : User.IsInRole("TechnicalStaff") ? "TechnicalStaff"
+            : User.IsInRole("Accounts") ? "Accounts"
+            : "Guest");
+
+    string FriendlyRole(string role) => role switch
+    {
+        "Admin" => "Administrator",
+        "RetailEmployee" => "Retail Employee",
+        "TechnicalStaff" => "Technical Staff",
+        "Accounts" => "Accounts Officer",
+        _ => role
+    };
+
+    var roleDisplay = FriendlyRole(roleName);
+    var initial = string.IsNullOrWhiteSpace(displayName) ? "N" : displayName.Trim().Substring(0, 1).ToUpperInvariant();
+
+    var isAdmin = User.IsInRole("Admin");
+    var isRetail = User.IsInRole("RetailEmployee");
+    var isTech = User.IsInRole("TechnicalStaff");
+    var isAccounts = User.IsInRole("Accounts");
+
+    // Returns "active" when the current route matches the supplied controller/action.
+    string IsActive(string controller, string? action = null)
+    {
+        if (!string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        return action is null || string.Equals(currentAction, action, StringComparison.OrdinalIgnoreCase)
+            ? "active"
+            : string.Empty;
+    }
+
+    // Resolve TempData notifications. Both the explicit ToastMessage/ToastType
+    // pair and the common Success/Error/Warning/Info keys are supported.
+    var toastMessage = TempData["ToastMessage"]?.ToString();
+    var toastType = (TempData["ToastType"]?.ToString() ?? "success").ToLowerInvariant();
+    if (string.IsNullOrWhiteSpace(toastMessage))
+    {
+        foreach (var key in new[] { "Success", "Error", "Warning", "Info" })
+        {
+            var value = TempData[key]?.ToString();
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                toastMessage = value;
+                toastType = key.ToLowerInvariant();
+                break;
+            }
+        }
+    }
+
+    var toastClass = toastType switch
+    {
+        "error" or "danger" => "toast-error",
+        "warning" => "toast-warning",
+        "info" => "toast-info",
+        _ => "toast-success"
+    };
+    var toastTitle = toastType switch
+    {
+        "error" or "danger" => "Action Required",
+        "warning" => "Notice",
+        "info" => "Information",
+        _ => "Success"
+    };
+    var toastIcon = toastType switch
+    {
+        "error" or "danger" => "!",
+        "warning" => "!",
+        "info" => "i",
+        _ => "\u2713"
+    };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Nexus Service Marketing</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/WebApplication1.styles.css" asp-append-version="true" />
+</head>
+<body class="nexus-body">
+    @* Inline SVG icon sprite used by the sidebar and dashboard cards. *@
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+        <symbol id="icon-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M9.5 21v-6h5v6" /></symbol>
+        <symbol id="icon-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></symbol>
+        <symbol id="icon-outlet" viewBox="0 0 24 24"><path d="M3 21h18" /><path d="M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /><path d="M9 10h.01" /><path d="M15 10h.01" /></symbol>
+        <symbol id="icon-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5Z" /><path d="m2 12 10 5 10-5" /><path d="m2 17 10 5 10-5" /></symbol>
+        <symbol id="icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></symbol>
+        <symbol id="icon-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></symbol>
+        <symbol id="icon-orders" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M9 12h6" /><path d="M9 16h4" /></symbol>
+        <symbol id="icon-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></symbol>
+        <symbol id="icon-receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M8 7h8" /><path d="M8 11h8" /><path d="M8 15h5" /></symbol>
+        <symbol id="icon-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></symbol>
+        <symbol id="icon-truck" viewBox="0 0 24 24"><path d="M10 17h4V5H2v12h3" /><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h3" /><circle cx="7.5" cy="17.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></symbol>
+        <symbol id="icon-box" viewBox="0 0 24 24"><path d="m21 8-9-5-9 5v8l9 5 9-5V8Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></symbol>
+        <symbol id="icon-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /><path d="M8 9h8" /><path d="M8 13h5" /></symbol>
+        <symbol id="icon-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="m10 17 5-5-5-5" /><path d="M15 12H3" /></symbol>
+        <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></symbol>
+        <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></symbol>
+        <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="M12 8v4" /><path d="M12 16h.01" /></symbol>
+        <symbol id="icon-spark" viewBox="0 0 24 24"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" /></symbol>
+    </svg>
+
+    <div class="app-shell">
+        @* ============================ SIDEBAR ============================ *@
+        <aside id="nexusSidebar" class="nexus-sidebar" aria-label="Primary navigation">
+            <div class="sidebar-brand-wrap">
+                <a class="sidebar-brand" asp-area="" asp-controller="Home" asp-action="Index" aria-label="Nexus Service Marketing home">
+                    <span class="brand-mark">N</span>
+                    <span class="brand-text">
+                        <span class="brand-name">NEXUS</span>
+                        <span class="brand-tagline">Service Marketing</span>
+                    </span>
+                </a>
+            </div>
+
+            <div class="sidebar-scroll">
+                @if (isAuthenticated)
+                {
+                    <div class="sidebar-user">
+                        <span class="user-avatar">@initial</span>
+                        <div class="sidebar-user-info">
+                            <div class="sidebar-user-name">@displayName</div>
+                            <div class="sidebar-user-role">
+                                @roleDisplay@(string.IsNullOrWhiteSpace(employeeCode) ? "" : $" · {employeeCode}")
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <nav class="nexus-nav" aria-label="Role navigation">
+                    @if (!isAuthenticated)
+                    {
+                        @* ---------------------- PUBLIC VISITORS ---------------------- *@
+                        <div class="nav-section-label">Public Portal</div>
+                        <a class="nav-link @IsActive("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-home"></use></svg>
+                            <span>Home</span>
+                        </a>
+                        <a class="nav-link @IsActive("Home", "Plans")" asp-area="" asp-controller="Home" asp-action="Plans">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-layers"></use></svg>
+                            <span>Service Plans</span>
+                        </a>
+                        <a class="nav-link @IsActive("Home", "Track")" asp-area="" asp-controller="Home" asp-action="Track">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg>
+                            <span>Track Order &amp; Bill</span>
+                        </a>
+                        <a class="nav-link @IsActive("Home", "Feedback")" asp-area="" asp-controller="Home" asp-action="Feedback">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-message"></use></svg>
+                            <span>Customer Feedback</span>
+                        </a>
+
+                        <div class="nav-section-label">Staff Access</div>
+                        <a class="nav-link @IsActive("Account", "Login")" asp-area="" asp-controller="Account" asp-action="Login">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-login"></use></svg>
+                            <span>Staff Sign In</span>
+                        </a>
+                    }
+                    else if (isAdmin)
+                    {
+                        @* -------------------------- ADMIN --------------------------- *@
+                        <div class="nav-section-label">Overview</div>
+                        <a class="nav-link @IsActive("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-dashboard"></use></svg>
+                            <span>Dashboard</span>
+                        </a>
+
+                        <div class="nav-section-label">Operations</div>
+                        <a class="nav-link @IsActive("RetailOutlets")" asp-area="" asp-controller="RetailOutlets" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-outlet"></use></svg>
+                            <span>Retail Outlets</span>
+                        </a>
+                        <a class="nav-link @IsActive("ServicePlans")" asp-area="" asp-controller="ServicePlans" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-layers"></use></svg>
+                            <span>Service Plans</span>
+                        </a>
+                        <a class="nav-link @IsActive("Employees")" asp-area="" asp-controller="Employees" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-users"></use></svg>
+                            <span>Employees</span>
+                        </a>
+                        <a class="nav-link @IsActive("Customers")" asp-area="" asp-controller="Customers" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
+                            <span>Customers</span>
+                        </a>
+                        <a class="nav-link @IsActive("ServiceOrders")" asp-area="" asp-controller="ServiceOrders" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg>
+                            <span>Service Orders</span>
+                        </a>
+                        <a class="nav-link @IsActive("ConnectionDetails")" asp-area="" asp-controller="ConnectionDetails" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-link"></use></svg>
+                            <span>Connections</span>
+                        </a>
+
+                        <div class="nav-section-label">Finance &amp; Supply</div>
+                        <a class="nav-link @IsActive("Bills")" asp-area="" asp-controller="Bills" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-receipt"></use></svg>
+                            <span>Bills</span>
+                        </a>
+                        <a class="nav-link @IsActive("Payments")" asp-area="" asp-controller="Payments" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-card"></use></svg>
+                            <span>Payments</span>
+                        </a>
+                        <a class="nav-link @IsActive("Vendors")" asp-area="" asp-controller="Vendors" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-truck"></use></svg>
+                            <span>Vendors</span>
+                        </a>
+                        <a class="nav-link @IsActive("EquipmentInventories")" asp-area="" asp-controller="EquipmentInventories" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-box"></use></svg>
+                            <span>Equipment Inventory</span>
+                        </a>
+
+                        <div class="nav-section-label">Service Desk</div>
+                        <a class="nav-link @IsActive("CustomerFeedbacks")" asp-area="" asp-controller="CustomerFeedbacks" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-message"></use></svg>
+                            <span>Customer Feedback</span>
+                        </a>
+                    }
+                    else if (isRetail)
+                    {
+                        @* ---------------------- RETAIL EMPLOYEE --------------------- *@
+                        <div class="nav-section-label">Overview</div>
+                        <a class="nav-link @IsActive("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-dashboard"></use></svg>
+                            <span>Dashboard</span>
+                        </a>
+
+                        <div class="nav-section-label">Sales Desk</div>
+                        <a class="nav-link @IsActive("Customers")" asp-area="" asp-controller="Customers" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
+                            <span>Customers</span>
+                        </a>
+                        <a class="nav-link @IsActive("ServiceOrders")" asp-area="" asp-controller="ServiceOrders" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg>
+                            <span>Service Orders</span>
+                        </a>
+                        <a class="nav-link @IsActive("ServicePlans")" asp-area="" asp-controller="ServicePlans" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-layers"></use></svg>
+                            <span>Service Plans</span>
+                        </a>
+                        <a class="nav-link @IsActive("EquipmentInventories")" asp-area="" asp-controller="EquipmentInventories" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-box"></use></svg>
+                            <span>Equipment Inventory</span>
+                        </a>
+
+                        <div class="nav-section-label">Service Desk</div>
+                        <a class="nav-link @IsActive("CustomerFeedbacks")" asp-area="" asp-controller="CustomerFeedbacks" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-message"></use></svg>
+                            <span>Customer Feedback</span>
+                        </a>
+                    }
+                    else if (isTech)
+                    {
+                        @* ---------------------- TECHNICAL STAFF --------------------- *@
+                        <div class="nav-section-label">Overview</div>
+                        <a class="nav-link @IsActive("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-dashboard"></use></svg>
+                            <span>Dashboard</span>
+                        </a>
+
+                        <div class="nav-section-label">Field Operations</div>
+                        <a class="nav-link @IsActive("ServiceOrders")" asp-area="" asp-controller="ServiceOrders" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg>
+                            <span>Service Orders</span>
+                        </a>
+                        <a class="nav-link @IsActive("ConnectionDetails")" asp-area="" asp-controller="ConnectionDetails" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-link"></use></svg>
+                            <span>Connections</span>
+                        </a>
+                        <a class="nav-link @IsActive("EquipmentInventories")" asp-area="" asp-controller="EquipmentInventories" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-box"></use></svg>
+                            <span>Equipment Inventory</span>
+                        </a>
+
+                        <div class="nav-section-label">Directory</div>
+                        <a class="nav-link @IsActive("Customers")" asp-area="" asp-controller="Customers" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
+                            <span>Customers</span>
+                        </a>
+                    }
+                    else if (isAccounts)
+                    {
+                        @* -------------------------- ACCOUNTS ------------------------ *@
+                        <div class="nav-section-label">Overview</div>
+                        <a class="nav-link @IsActive("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-dashboard"></use></svg>
+                            <span>Dashboard</span>
+                        </a>
+
+                        <div class="nav-section-label">Finance Desk</div>
+                        <a class="nav-link @IsActive("Bills")" asp-area="" asp-controller="Bills" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-receipt"></use></svg>
+                            <span>Bills</span>
+                        </a>
+                        <a class="nav-link @IsActive("Payments")" asp-area="" asp-controller="Payments" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-card"></use></svg>
+                            <span>Payments</span>
+                        </a>
+                        <a class="nav-link @IsActive("Customers")" asp-area="" asp-controller="Customers" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
+                            <span>Customers</span>
+                        </a>
+                        <a class="nav-link @IsActive("ServiceOrders")" asp-area="" asp-controller="ServiceOrders" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-orders"></use></svg>
+                            <span>Service Orders</span>
+                        </a>
+                    }
+                    else
+                    {
+                        @* Fallback for authenticated users with an unknown role. *@
+                        <div class="nav-section-label">Overview</div>
+                        <a class="nav-link @IsActive("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-dashboard"></use></svg>
+                            <span>Dashboard</span>
+                        </a>
+                    }
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                @if (isAuthenticated)
+                {
+                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
+                        <button type="submit" class="sidebar-logout">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-logout"></use></svg>
+                            <span>Sign Out</span>
+                        </button>
+                    </form>
+                    <div class="sidebar-note">@roleDisplay Workspace</div>
+                }
+                else
+                {
+                    <a class="sidebar-signin" asp-area="" asp-controller="Account" asp-action="Login">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-login"></use></svg>
+                        <span>Staff Sign In</span>
+                    </a>
+                    <div class="sidebar-note">Authorized Personnel Only</div>
+                }
+            </div>
+        </aside>
+
+        <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+        @* ============================ MAIN AREA ========================== *@
+        <div class="app-main">
+            <header class="nexus-topbar">
+                <div class="topbar-left">
+                    <button type="button" id="sidebarToggle" class="sidebar-toggle" aria-label="Open navigation menu" aria-controls="nexusSidebar" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-menu"></use></svg>
+                    </button>
+                    <div class="topbar-title-wrap">
+                        <span class="topbar-eyebrow">@(isAuthenticated ? $"{roleDisplay} Workspace" : "Nexus Service Marketing System")</span>
+                        <h1 class="topbar-title">@(ViewData["Title"] ?? "Dashboard")</h1>
+                    </div>
+                </div>
+
+                <div class="topbar-right">
+                    @if (isAuthenticated)
+                    {
+                        <div class="topbar-user" title="@displayName (@roleDisplay)">
+                            <span class="user-avatar">@initial</span>
+                            <div>
+                                <div class="topbar-user-name">@displayName</div>
+                                <div class="topbar-user-role">@roleDisplay</div>
+                            </div>
+                        </div>
+                        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            <button type="submit" class="topbar-logout" title="Sign out of Nexus">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-logout"></use></svg>
+                                <span class="logout-label">Sign Out</span>
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="topbar-signin" asp-area="" asp-controller="Account" asp-action="Login">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-login"></use></svg>
+                            <span>Sign In</span>
+                        </a>
+                    }
+                </div>
+            </header>
+
+            <main class="app-content" role="main">
+                @* Black & Gold TempData notification toast. *@
+                @if (!string.IsNullOrWhiteSpace(toastMessage))
+                {
+                    <div id="nexusToast" class="luxury-toast @toastClass" role="status" aria-live="polite">
+                        <span class="toast-icon" aria-hidden="true">@toastIcon</span>
+                        <div class="toast-body-luxury">
+                            <span class="toast-title">@toastTitle</span>
+                            <span class="toast-message">@toastMessage</span>
+                        </div>
+                        <button type="button" class="toast-close" data-dismiss-toast aria-label="Dismiss notification">&times;</button>
+                    </div>
+                }
+
+                @RenderBody()
+            </main>
+
+            <footer class="nexus-footer">
+                <div class="footer-brand">
+                    <span class="footer-diamond"></span>
+                    <span>&copy; @DateTime.Now.Year Nexus Service Marketing System</span>
+                </div>
+                <div class="footer-right">Golden Standard of Service &middot; Excellence in Every Connection</div>
+            </footer>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

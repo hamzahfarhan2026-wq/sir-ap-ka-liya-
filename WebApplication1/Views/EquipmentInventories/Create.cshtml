@@ -1,0 +1,31 @@
+@model EquipmentInventoryFormViewModel
+@{
+    ViewData["Title"] = "Add Equipment Item";
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Operations &middot; Equipment Inventory</span>
+        <h2>Add Equipment Item</h2>
+        <p>Register a router, modem, fiber cable, landline set or accessory supplied by a vendor and stored at a retail outlet.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Inventory</a>
+    </div>
+</div>
+
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>New Equipment Details</h3>
+        <span class="badge badge-outline-gold">Inventory Setup</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Create" method="post">
+            <partial name="_EquipmentForm" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

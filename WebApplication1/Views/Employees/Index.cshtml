@@ -1,0 +1,179 @@
+@model EmployeeIndexViewModel
+@using System.Security.Claims
+@{
+    ViewData["Title"] = "Employees";
+
+    var roleOptions = new[] { "Admin", "RetailEmployee", "TechnicalStaff", "Accounts" };
+    var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    string FriendlyRole(string? role) => role switch
+    {
+        "Admin" => "Administrator",
+        "RetailEmployee" => "Retail Employee",
+        "TechnicalStaff" => "Technical Staff",
+        "Accounts" => "Accounts Officer",
+        _ => role ?? "Staff Member"
+    };
+
+    string RoleBadge(string? role) => role switch
+    {
+        "Admin" => "badge-gold",
+        "RetailEmployee" => "badge-charcoal",
+        "TechnicalStaff" => "badge-obsidian",
+        "Accounts" => "badge-outline-gold",
+        _ => "badge-muted"
+    };
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Administration</span>
+        <h2>Employees</h2>
+        <p>Manage Nexus staff accounts, assign application roles and post employees to retail outlets.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-gold px-4" asp-action="Create">Add Employee</a>
+    </div>
+</div>
+
+@* ------------------------- Search & role filters ------------------------- *@
+<div class="luxury-card mb-4">
+    <div class="luxury-card-header">
+        <h3>Find Staff Members</h3>
+        <span class="badge badge-outline-gold">@Model.Employees.Count shown</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Index" method="get" class="search-bar" role="search">
+            <div class="search-grow">
+                <label class="form-label" for="employeeSearch">Search</label>
+                <input id="employeeSearch" name="search" value="@Model.Search" class="form-control"
+                       placeholder="Name, employee code, email or phone" autocomplete="off" />
+            </div>
+            <div>
+                <label class="form-label" for="employeeRole">Role</label>
+                <select id="employeeRole" name="role" class="form-select">
+                    <option value="">All Roles</option>
+                    @foreach (var roleOption in roleOptions)
+                    {
+                        <option value="@roleOption" selected="@(string.Equals(Model.Role, roleOption, StringComparison.OrdinalIgnoreCase))">@FriendlyRole(roleOption)</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn btn-gold px-4">Apply Filters</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.Role))
+            {
+                <a class="btn btn-outline-gold-dark px-3" asp-action="Index">Reset</a>
+            }
+        </form>
+    </div>
+</div>
+
+@* ------------------------------ Staff table ----------------------------- *@
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>Staff Directory</h3>
+        <span class="badge badge-outline-gold">@Model.Employees.Count employee@(Model.Employees.Count == 1 ? string.Empty : "s")</span>
+    </div>
+    <div class="luxury-card-body">
+        @if (Model.Employees.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Employee</th>
+                            <th scope="col">Contact</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Retail Outlet</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var employee in Model.Employees)
+                        {
+                            var isSelf = string.Equals(employee.Id, currentUserId, StringComparison.Ordinal);
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold" style="color: var(--obsidian);">
+                                        @employee.FullName
+                                        @if (isSelf)
+                                        {
+                                            <span class="badge badge-gold ms-1">You</span>
+                                        }
+                                    </div>
+                                    <span class="code-chip mt-1 d-inline-block">@employee.EmployeeCode</span>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.86rem;">@(string.IsNullOrWhiteSpace(employee.Email) ? "—" : employee.Email)</div>
+                                    <div style="color: var(--muted); font-size: 0.78rem;">@(string.IsNullOrWhiteSpace(employee.Phone) ? "No phone on file" : employee.Phone)</div>
+                                </td>
+                                <td>
+                                    <span class="badge @RoleBadge(employee.Role)">@FriendlyRole(employee.Role)</span>
+                                </td>
+                                <td>
+                                    @if (employee.Outlet is not null)
+                                    {
+                                        <div class="fw-semibold" style="font-size: 0.86rem;">@employee.Outlet.Name</div>
+                                        <div style="color: var(--muted); font-size: 0.76rem;">@employee.Outlet.OutletCode &middot; @employee.Outlet.City</div>
+                                    }
+                                    else
+                                    {
+                                        <span style="color: var(--muted); font-size: 0.82rem;">Not assigned</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (employee.IsActive)
+                                    {
+                                        <span class="badge badge-gold">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-muted">Inactive</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="table-actions justify-content-end">
+                                        <a class="btn btn-xs-luxury btn-outline-gold-dark" asp-action="Edit" asp-route-id="@employee.Id">Edit</a>
+                                        @if (isSelf)
+                                        {
+                                            <span class="badge badge-muted" title="You cannot deactivate your own account.">Protected</span>
+                                        }
+                                        else
+                                        {
+                                            <form asp-action="ToggleActive" asp-route-id="@employee.Id" method="post"
+                                                  onsubmit="return confirm('@(employee.IsActive ? "Deactivate" : "Activate") @employee.FullName (@employee.EmployeeCode)?');">
+                                                @if (employee.IsActive)
+                                                {
+                                                    <button type="submit" class="btn btn-xs-luxury btn-outline-gold-dark">Deactivate</button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="submit" class="btn btn-xs-luxury btn-gold">Activate</button>
+                                                }
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-users"></use></svg>
+                </div>
+                <h4>No Employees Found</h4>
+                <p>No staff accounts match the current search and role filters. Clear the filters or add a new employee.</p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a class="btn btn-gold px-4" asp-action="Create">Add Employee</a>
+                    <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Clear Filters</a>
+                </div>
+            </div>
+        }
+    </div>
+</div>

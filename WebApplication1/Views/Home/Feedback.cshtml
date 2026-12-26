@@ -1,0 +1,130 @@
+@model FeedbackSubmissionViewModel
+@{
+    ViewData["Title"] = "Customer Query & Feedback";
+    var generatedTicket = ViewData["GeneratedTicket"] as string;
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Public Portal</span>
+        <h2>Customer Query &amp; Feedback</h2>
+        <p>Send us an inquiry, complaint or suggestion. Every submission receives a unique ticket number for follow-up.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Plans">Browse Service Plans</a>
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Track">Track Order &amp; Bill</a>
+    </div>
+</div>
+
+@* ------------------- One-time ticket confirmation panel -------------------- *@
+@if (!string.IsNullOrWhiteSpace(generatedTicket))
+{
+    <div class="ticket-confirm" role="status">
+        <div>
+            <span class="ticket-eyebrow">Feedback Submitted &middot; Status: Open</span>
+            <div class="ticket-number">@generatedTicket</div>
+            <p>Please keep this ticket number safe for future reference. Our service desk will review your message and reply shortly.</p>
+        </div>
+        <a class="btn btn-gold px-4" asp-controller="Home" asp-action="Feedback">Submit Another</a>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="luxury-card">
+            <div class="luxury-card-header">
+                <h3>Send Us Your Query</h3>
+                <span class="badge badge-outline-gold">Public Form</span>
+            </div>
+            <div class="luxury-card-body">
+                <form asp-controller="Home" asp-action="Feedback" method="post">
+                    <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+                    <div class="form-grid">
+                        <div>
+                            <label asp-for="CustomerName" class="form-label"></label>
+                            <input asp-for="CustomerName" class="form-control" placeholder="e.g. Ali Ahmed" autocomplete="name" />
+                            <span asp-validation-for="CustomerName" class="field-validation-error"></span>
+                        </div>
+
+                        <div>
+                            <label asp-for="Email" class="form-label"></label>
+                            <input asp-for="Email" class="form-control" placeholder="name@example.com" autocomplete="email" />
+                            <span asp-validation-for="Email" class="field-validation-error"></span>
+                        </div>
+
+                        <div>
+                            <label asp-for="Phone" class="form-label"></label>
+                            <input asp-for="Phone" class="form-control" placeholder="0300-1234567" autocomplete="tel" />
+                            <span asp-validation-for="Phone" class="field-validation-error"></span>
+                        </div>
+
+                        <div>
+                            <label asp-for="AccountNumber" class="form-label"></label>
+                            <input asp-for="AccountNumber" class="form-control" placeholder="10-digit account number" maxlength="10" inputmode="numeric" />
+                            <span asp-validation-for="AccountNumber" class="field-validation-error"></span>
+                        </div>
+
+                        <div class="form-span-2">
+                            <label asp-for="Category" class="form-label"></label>
+                            <select asp-for="Category" class="form-select" asp-items="Html.GetEnumSelectList<FeedbackCategory>()"></select>
+                            <span asp-validation-for="Category" class="field-validation-error"></span>
+                        </div>
+
+                        <div class="form-span-2">
+                            <label asp-for="Message" class="form-label"></label>
+                            <textarea asp-for="Message" class="form-control" rows="6" placeholder="Describe your query, complaint or feedback in detail (at least 10 characters)..."></textarea>
+                            <span asp-validation-for="Message" class="field-validation-error"></span>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-gold px-4">Submit Feedback</button>
+                        <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Index">Back to Home</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="luxury-card mb-4">
+            <div class="luxury-card-header">
+                <h3>How It Works</h3>
+                <span class="badge badge-outline-gold">Service Desk</span>
+            </div>
+            <div class="luxury-card-body d-flex flex-column gap-3">
+                <div class="detail-item">
+                    <span class="detail-label">Step 01 &middot; Submit</span>
+                    <span class="detail-value" style="font-weight: 500; font-size: 0.85rem;">Complete the form with your contact details and message.</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Step 02 &middot; Ticket Number</span>
+                    <span class="detail-value" style="font-weight: 500; font-size: 0.85rem;">Receive a unique ticket number in the format <strong>@($"TKT-{DateTime.Now.Year}-XXXX")</strong>.</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Step 03 &middot; Resolution</span>
+                    <span class="detail-value" style="font-weight: 500; font-size: 0.85rem;">Our team reviews your ticket, replies, and marks it resolved.</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="luxury-card">
+            <div class="luxury-card-header">
+                <h3>Helpful Tips</h3>
+                <span class="badge badge-outline-gold">Before You Submit</span>
+            </div>
+            <div class="luxury-card-body">
+                <ul class="mb-0 ps-3" style="color: var(--muted); font-size: 0.85rem; line-height: 1.8;">
+                    <li>Existing customers can add their 10-digit account number so we can locate their orders faster.</li>
+                    <li>For billing queries, include your bill or order number in the message.</li>
+                    <li>Please never include passwords or sensitive banking details in your message.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

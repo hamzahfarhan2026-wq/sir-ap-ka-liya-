@@ -1,0 +1,32 @@
+@model ServicePlanFormViewModel
+@{
+    ViewData["Title"] = "Edit Service Plan";
+}
+
+<div class="page-heading">
+    <div>
+        <span class="section-eyebrow">Operations &middot; Service Plans</span>
+        <h2>Edit Service Plan</h2>
+        <p>Update package pricing, inclusions, validity or catalog visibility.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-gold-dark px-4" asp-action="Index">Back to Service Plans</a>
+        <a class="btn btn-outline-gold-dark px-4" asp-controller="Home" asp-action="Plans">View Public Catalog</a>
+    </div>
+</div>
+
+<div class="luxury-card">
+    <div class="luxury-card-header">
+        <h3>@Model.PlanName</h3>
+        <span class="badge badge-outline-gold">@Model.PlanCode</span>
+    </div>
+    <div class="luxury-card-body">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+            <partial name="_PlanForm" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
